@@ -32,7 +32,7 @@ Herkunft: **belegt** heißt an der GOG-Exe 2.28 selbst disassembliert (`.local/d
 ## Aufsitzen und Absteigen
 
 - Aufsitzen (übernommen: `0x53A170`): das Pferd lebt, liegt innerhalb von 1.879, ist nicht feil und gehört keinem Händler oder Fremden, die Reitprobe gelingt. Das Pferd gehört danach dem Helden, ein früheres lässt er los. Der Held nimmt die Stelle des Pferdes ein.
-- Absteigen: Umschalt und Klick auf das eigene, stehende Pferd (`0x6172C0`) oder die Taste `H` (im Stehen). Das Pferd steht danach neben dem Held auf einer begehbaren Zelle.
+- Absteigen: Umschalt und Klick auf das eigene, stehende Pferd (`0x6172C0`) oder die Taste `H` (im Stehen; in der Belegung des Originals frei, `module-ui.md` "Keys"). Das Pferd steht danach neben dem Held auf einer begehbaren Zelle.
 - Die Taste `H` (eigene Festlegung, im Original der Knopf des Pferdes in der Bildnisspalte, `0x6D6C70`): im Sattel absteigen, sonst das eigene Pferd besteigen, wenn es näher als 250 steht, sonst rufen (`0x530D68`, vereinfacht: das Pferd läuft zum Held, jenseits von 1.200 steht es neben ihm).
 - Ohne Bewegung: das Original spielt beim Aufsitzen 165 und beim Absteigen 167, sofern `PICKUPANIM` an ist (`0x53A170`, übernommen); die Engine wechselt den Zustand sofort (offen).
 - Absteigen zwingen: stirbt das Pferd oder der Held, steigt er ab; ein tödlicher Schlag auf den Reiter lässt ihm 1 Leben und tötet das Pferd (`0x56F8DB`, übernommen, Test `horse_ride`). Der Sturz bei einem Schlag von einem Gegner weit über dem Helden (`0x56E3B9`) fehlt.

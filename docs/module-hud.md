@@ -128,7 +128,7 @@ The search checks backpack space before walking (`0x4EC9E5`). A failed individua
 ## Abweichungen vom Original
 
 - Keine Lebens- und Manakugel: Sacred hat kein Mana, das Leben zeigt der Ring um das Bildnis (interface.md). Die Engine folgt dem Original.
-- Taste C für das Statistikfenster allein (eigene Ergänzung).
+- Taste C für das Statistikfenster allein (eigene Ergänzung; in der Belegung des Originals öffnet C die Kombos, `module-ui.md` "Keys").
 - Closing the inventory puts a held item back into the backpack; with a full backpack it stays on the pointer.
 - Waffensätze: nur Satz 1, er hält die Hände 12 und 13.
 - Gegenstandsbilder im Rucksack und in der Ausrüstung eingepasst, nicht im Maßstab des Originals.

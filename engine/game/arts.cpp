@@ -474,6 +474,15 @@ bool put_art_in_slot(HeroCharacter& hero, int slot, uint16_t id) {
     return true;
 }
 
+void bind_art_key(HeroCharacter& hero, int key, uint16_t id) {
+    if (key < 0 || key >= 6 || !find_art(hero, id)) return;
+    uint16_t(&keys)[6] = hero.art_bar().keys;
+    const bool again = keys[key] == id;
+    for (uint16_t& bound : keys)
+        if (bound == id) bound = 0;
+    keys[key] = again ? uint16_t(0) : id;
+}
+
 int art_name_text(int id) {
     if (const rules::SpellRecord* s = rules::known_spell(id)) return s->name;
     if (const rules::WeaponArtRecord* a = rules::known_weapon_art(id)) return a->name;
@@ -519,7 +528,9 @@ void HeroArts::learn_all() {
     // Der Zwerg bekommt zum Ausprobieren eine Kanone in den Platz 14, ohne sie gehen 1085 bis 1087 nicht.
     if (h.hero_class() == rules::kDwarf && !h.inventory().equipped(14))
         h.inventory().add_equipped(make_inventory_item(s_.data(), 3015), 14);
+    const ArtBar before = h.art_bar();
     h.art_bar() = ArtBar();
+    std::copy(std::begin(before.keys), std::end(before.keys), h.art_bar().keys);
     h.art_bar().night = h.boost().night;
     h.art_bar().min_slots = 5;
     update_times();

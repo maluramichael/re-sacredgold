@@ -52,6 +52,10 @@ struct HudInput {
     bool key_character = false;  // C
     bool key_escape = false;
     bool key_potion = false;  // Leertaste
+    int potion_kind = 0;      // the belt slot (1 to 4) whose potion a key drinks, 0 none
+    bool key_arts = false;    // the pages of the inventory
+    bool key_combos = false;
+    int art_key = 0;  // 1 to 6: the key of a bound art (F1 to F6)
     bool key_collect = false;
     bool key_book = false;  // L (Questbuch, quest_book.h)
     bool shift = false;     // Umschalt gehalten (sofort verkaufen)
@@ -76,6 +80,9 @@ constexpr uint32_t kSoundDrink[3] = {7003, 7001, 7008};
 constexpr uint32_t kSoundUseItem = 7006;
 // Ablegen ins Raster oder in einen Platz klingt nach der Art des Gegenstands (Items.pak +0x2E).
 uint32_t put_sound(uint8_t category);
+
+// The pages of the inventory.
+constexpr int kPageBackpack = 0, kPageArts = 1, kPageCombos = 2;
 
 class Hud {
 public:
@@ -155,6 +162,8 @@ private:
     static void drink(game::HeroCharacter& hero, int kind, HudFrame& out);  // kind 0 to 4 on the belt
     static void drink_item(game::HeroCharacter& hero, uint32_t id, HudFrame& out);
     // The parts of frame(). A bool result: the press is used up.
+    void toggle_page(int page, game::HeroCharacter& hero);
+    void frame_art_key(Ui& ui, const HudInput& in, game::HeroCharacter& hero) const;
     void frame_keys(const HudInput& in, game::HeroCharacter& hero, HudFrame& out);
     bool over_bar_or_windows(Ui& ui, const HudInput& in, game::HeroCharacter& hero) const;
     bool frame_art_slots(Ui& ui, const HudInput& in, game::HeroCharacter& hero);

@@ -75,6 +75,11 @@ bool parse_key_setting(const std::string& key, const std::string& value, UiSetti
         if (parse_int(value, &n) && (n == 0 || n == 1)) s.quick_cast = n != 0;
         return true;
     }
+    if (key == "key_layout") {
+        for (const KeyLayout layout : {KeyLayout::Modern, KeyLayout::Original})
+            if (value == kKeyLayoutNames[size_t(layout)]) s.key_layout = layout;
+        return true;
+    }
     for (size_t i = 0; i < kKeyActionCount; ++i)
         for (int k = 0; k < 2; ++k)
             if (key == (k == 0 ? kKeyActions[i].id : kKeyActions[i].id2)) {
@@ -83,6 +88,28 @@ bool parse_key_setting(const std::string& key, const std::string& value, UiSetti
                 return true;
             }
     return false;
+}
+
+// The text of a line without the comment behind it: '#' and ';' start one behind a value too.
+std::optional<std::string> line_value(const re::IniFile& ini, const std::string& key) {
+    std::optional<std::string> value = ini.get("", key);
+    if (!value) return value;
+    const size_t comment = value->find_first_of("#;");
+    if (comment != std::string::npos) value = re::trim(value->substr(0, comment));
+    return value;
+}
+
+// An action without a valid line of its own takes the key of the layout, unless the player uses that key elsewhere.
+void fill_missing_keys(const re::IniFile& ini, const UiSettings& base, UiSettings& s) {
+    const KeyBinds defaults(base.key_layout);
+    KeySlots chosen{};
+    for (size_t i = 0; i < kKeyActionCount; ++i)
+        for (size_t k = 0; k < 2; ++k) {
+            const auto line = line_value(ini, k == 0 ? kKeyActions[i].id : kKeyActions[i].id2);
+            const int vk = line ? key_code(*line) : -1;
+            chosen[i][k] = vk == 0 || bind_key_allowed(vk) || base.keys.vk[i][k] != defaults.vk[i][k];
+        }
+    fill_keys(s.keys, chosen, s.key_layout, s.loot_key);
 }
 
 using Values = std::vector<std::pair<std::string, std::string>>;
@@ -102,6 +129,7 @@ void add_loot_values(const UiSettings& s, Values& out) {
 
 void add_key_values(const UiSettings& s, Values& out) {
     out.emplace_back("quick_cast", flag(s.quick_cast));
+    out.emplace_back("key_layout", kKeyLayoutNames[size_t(s.key_layout)]);
     for (size_t i = 0; i < kKeyActionCount; ++i) {
         out.emplace_back(kKeyActions[i].id, key_name(s.keys.vk[i][0]));
         out.emplace_back(kKeyActions[i].id2, key_name(s.keys.vk[i][1]));
@@ -382,14 +410,11 @@ UiSettings parse_settings(const std::string& text, const UiSettings& base) {
     const re::IniFile ini = settings_ini(text);
     if (const auto old_size = ini.get("", kOldResolutionKey)) apply_resolution(*old_size, s);
     for (const auto& known : settings_values(base)) {
-        std::optional<std::string> value = ini.get("", known.first);
-        if (!value && known.first == re::settings::kIntegerScaleKey) value = ini.get("", "ui_integer");
-        if (!value) continue;
-        // '#' and ';' start a comment behind a value too.
-        const size_t comment = value->find_first_of("#;");
-        if (comment != std::string::npos) value = re::trim(value->substr(0, comment));
-        apply_setting(known.first, *value, s);
+        std::optional<std::string> value = line_value(ini, known.first);
+        if (!value && known.first == re::settings::kIntegerScaleKey) value = line_value(ini, "ui_integer");
+        if (value) apply_setting(known.first, *value, s);
     }
+    fill_missing_keys(ini, base, s);
     return s;
 }
 

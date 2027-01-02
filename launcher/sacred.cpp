@@ -170,6 +170,27 @@ bool Launcher::launcher_switch(const std::string& name, const std::function<std:
     return true;
 }
 
+static KeyLayout chosen_layout(const re::launcher::Model& model) {
+    return model.value("key_layout") == kKeyLayoutNames[1] ? KeyLayout::Original : KeyLayout::Modern;
+}
+
+// Another layout moves the keys the player has not chosen, as the menu of the engine does.
+void Launcher::changed(const std::string& id) {
+    if (id.empty()) key_layout_ = chosen_layout(model);  // loaded or reset: layout and keys belong together
+    if (id != "key_layout") return;
+    std::string text;
+    for (const Control& c : model.controls())
+        if (c.kind == Kind::Keys) text += c.id + " = " + (c.value.empty() ? "none" : c.value) + "\n";
+    const UiSettings now = parse_settings(text + "loot_key = " + model.value("loot_key") + "\n");
+    const KeyLayout layout = chosen_layout(model);
+    const KeyBinds keys = keys_in_layout(now.keys, key_layout_, layout, now.loot_key);
+    key_layout_ = layout;
+    for (size_t i = 0; i < kKeyActionCount; ++i) {
+        model.set(kKeyActions[i].id, key_name(keys.vk[i][0]));
+        model.set(kKeyActions[i].id2, key_name(keys.vk[i][1]));
+    }
+}
+
 void Launcher::loaded() {
     conflict_key_.clear();
     Control* mods_dir = model.find("mods_dir");

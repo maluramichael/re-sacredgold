@@ -46,6 +46,11 @@ public:
     void apply(const UiSettings& settings);
     // Call in every frame. true: Ctrl+F11 changed the level, the shell takes it into the settings.
     bool key(const Window& window);
+    // Ctrl+F of the original layout: the next level. true: it changed.
+    bool next_level() {
+        constexpr bool kCtrl = true;
+        return display_.key(re::perf::kKey, kCtrl);
+    }
     re::perf::Level level() const { return display_.level(); }
 
     void add_update(double ms) { update_ms_ += ms; }

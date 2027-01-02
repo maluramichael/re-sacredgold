@@ -155,6 +155,7 @@ private:
     void clamp_place();
     void before();
     void after();
+    void follow_key_layout();
     void persist();
     bool number_row() const;
     void commit_edit();

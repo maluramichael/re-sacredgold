@@ -61,6 +61,7 @@
 //                                     nie im Original-Modus. Stand je Held im Spielstand, kontoweit in
 //                                     achievements.json neben dieser Datei; Definitionen aus achievements.ini
 //                                     (Spielordner und Mods)
+//   key_layout = modern|original      the keys of an action without a line of its own (ui/key_binds.h)
 //   key_<aktion>, key2_<aktion>       Tastenbelegung (ui/key_binds.h), Namen wie ui/key_names.h oder none.
 //   quick_cast = 0|1                  Taste eines Kunstplatzes wirkt die Kunst sofort auf den Zeiger (Vorgabe 0).
 //   damage_meter = 0|1                Schadensanzeige oben im Bild (Vorgabe 0).
@@ -162,8 +163,9 @@ struct UiSettings {
     bool achievements = true;
     // Gemeinsame Truhe (game/shared_chest.h, Karte 3349); gilt nie im Original-Modus (game::shared_chest_active)
     bool shared_chest = true;
-    // Tastenbelegung und Quick cast (ui/key_binds.h, Karte 3347); gelten nie im Original-Modus
-    KeyBinds keys;
+    // The keys (ui/key_binds.h). Original mode takes the layout of the original and the keys the player has chosen.
+    KeyLayout key_layout = KeyLayout::Modern;
+    KeyBinds keys;  // in key_layout
     bool quick_cast = false;
     // Schadensanzeige (app/stats_play.h, Karte 3345); gilt nie im Original-Modus
     bool damage_meter = false;
@@ -191,7 +193,7 @@ struct UiSettings {
                autosave_wait_combat == o.autosave_wait_combat && compare_tooltip == o.compare_tooltip &&
                loot == o.loot && loot_key == o.loot_key && achievements == o.achievements &&
                shared_chest == o.shared_chest && damage_meter == o.damage_meter && minimap == o.minimap &&
-               keys == o.keys && quick_cast == o.quick_cast && opt == o.opt &&
+               key_layout == o.key_layout && keys == o.keys && quick_cast == o.quick_cast && opt == o.opt &&
                performance_display == o.performance_display && performance_corner == o.performance_corner;
     }
     bool operator!=(const UiSettings& o) const { return !(*this == o); }

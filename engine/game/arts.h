@@ -70,6 +70,8 @@ void fill_art_bar(HeroCharacter& hero);
 void cycle_art_slot(HeroCharacter& hero, int slot);
 // Legt die gehaltene Kunst auf den Platz und wählt ihn (Kunstseite des Inventars, docs/re/interface.md "Input"); liegt
 // sie schon auf einem anderen Platz, tauschen die beiden. Unbekannte Künste und Plätze ohne Wirkung (false).
+// The key (0 to 5) on a learned art: binds it, the same key again frees it; an art has one key (0x580D00).
+void bind_art_key(HeroCharacter& hero, int key, uint16_t id);
 bool put_art_in_slot(HeroCharacter& hero, int slot, uint16_t id);
 const HeroArt* find_art(const HeroCharacter& hero, uint16_t id);
 // Textnummer des Namens (global.res), 0 unbekannt.

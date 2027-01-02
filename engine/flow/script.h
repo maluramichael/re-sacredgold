@@ -26,6 +26,7 @@
 //                      S8-Messung am Original (docs/module-game.md); "trace off" beendet
 //   hero N             Linksklick auf Figur N der Heldenwahl (0 = links)
 //   click hud:NAME     Ziel der Spieloberfläche (engine/hud/hud.h Hud::target: hud:inventory, hud:cell:X:Y, hud:slot:N)
+//   keypress [ctrl+|shift+]NAME  a key for what it is bound to (ui/key_binds.h), names as in ui/key_names.h
 //   key NAME           Taste drücken und loslassen: esc, enter, space, up, down, left, right, i, c, l, m, backspace,
 //                      delete (Eingabefelder), pgup und pgdn (Reiter des internen Menüs), f10 (internes Menü ein- und
 //                      ausschalten, ui/internal_menu.h; öffnet auch im Hintergrundmodus)
@@ -106,8 +107,16 @@ std::string script_from_lines(const std::string& file_text);
 // Wirft std::runtime_error mit deutscher Meldung (Schritt und Grund), wenn das Skript nicht lesbar ist.
 std::vector<ScriptStep> parse_script(const std::string& text);
 
+// A key as the player would press it: "F1", "P", "ctrl+B", "shift+Space" (names as in ui/key_names.h).
+struct KeyPress {
+    int vk = 0;  // 0 none
+    bool ctrl = false, shift = false;
+};
+KeyPress parse_key_press(const std::string& text);  // vk 0: no such key
+
 // Was das Skript in einem Bild vorgibt.
 struct ScriptFrame {
+    KeyPress press;        // keypress: goes the way of the bound keys (app/key_play.h)
     bool pointer = false;  // Mauslage vom Skript
     float mouse_x = -1, mouse_y = -1;
     bool left = false;   // linke Taste gehalten

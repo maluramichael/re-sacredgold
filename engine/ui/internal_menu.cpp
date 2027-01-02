@@ -221,6 +221,9 @@ constexpr Text kLabels[] = {
     {"voice_volume", "Voice volume", "Sprachlautstärke"},
     {"menu_key", "Key of this menu", "Taste dieses Menüs"},
     {"quick_cast", "Quick cast", "Quick cast"},
+    {"key_layout", "Key layout", "Tastenbelegung"},
+    {"modern", "re-sacredgold", "re-sacredgold"},
+    {"original", "Original 2.28", "Original 2.28"},
     {"sound", "Sound", "Ton"},
     {"quicksave", "Quick save", "Schnellspeichern"},
     {"quickload", "Quick load", "Schnellladen"},
@@ -426,6 +429,7 @@ const std::vector<Entry>& InternalMenu::entries() {
 
         v.push_back(re::menu::menu_key_entry(""));
         v.push_back(ini_toggle("quick_cast", kTabControls, 0));
+        v.push_back(ini_choice("key_layout", kTabControls, kKeyLayoutNames, 0));
         for (const KeyActionInfo& a : kKeyActions) v.push_back(ini_entry(a.id, kTabControls, Kind::Key, a.def));
         for (const KeyActionInfo& a : kKeyActions) v.push_back(ini_entry(a.id2, kTabControls, Kind::Key, 0));
 
@@ -534,7 +538,19 @@ std::vector<MenuCommand> InternalMenu::take_commands() {
     return out;
 }
 
+// Another layout moves the rows of the keys the player has not chosen.
+void InternalMenu::follow_key_layout() {
+    const auto layout = KeyLayout(menu_.value("key_layout"));
+    if (layout == base_.key_layout) return;
+    const KeyBinds keys = keys_in_layout(base_.keys, base_.key_layout, layout, base_.loot_key);
+    for (size_t i = 0; i < kKeyActionCount; ++i) {
+        menu_.set(kKeyActions[i].id, keys.vk[i][0]);
+        menu_.set(kKeyActions[i].id2, keys.vk[i][1]);
+    }
+}
+
 void InternalMenu::persist() {
+    follow_key_layout();
     bool changed = false;
     re::menu::Store st;
     st.read = [](const char*, const char*) { return std::optional<std::string>(); };

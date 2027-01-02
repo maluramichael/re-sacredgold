@@ -390,6 +390,27 @@ SACRED_TEST(launcher_ini_roundtrip) {
     remove_tree(dir);
 }
 
+// The layout of the original moves the key rows at once, a key the player has chosen stays.
+SACRED_TEST(launcher_key_layout) {
+    const std::string dir = temp_dir("sacred_launcher_keys");
+    const std::string ini = core::join_path(dir, "sacred.ini");
+    write_text(ini, "key_horse = J\nkey_collect = A\nkey_character = C\n");
+    Rig rig(dir, {"-data", game_dir});
+    const core::Model& m = rig.launcher.model;
+    check(m.value("key_horse") == "J" && m.value("key_help") == "none", "our layout first");
+    check(rig.launcher.set("key_layout", "original"), "the layout of the original");
+    check(m.value("key_help") == "H" && m.value("key_combos") == "C" && m.value("key_character") == "none" &&
+              m.value("key_horse") == "J",
+          "the rows move, the chosen key stays");
+    check(rig.launcher.save(), "saved");
+    UiSettings after;
+    load_settings(ini, &after);
+    KeyBinds expected(KeyLayout::Original);
+    expected.vk[size_t(KeyAction::Horse)][0] = 'J';
+    check(after.key_layout == KeyLayout::Original && after.keys == expected, "the engine reads the same keys");
+    remove_tree(dir);
+}
+
 // The launcher inside a macOS app writes where the engine of the app reads, never into the bundle.
 SACRED_TEST(launcher_app_bundle) {
     const std::string dir = temp_dir("sacred_launcher_bundle");

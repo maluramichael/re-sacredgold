@@ -29,13 +29,21 @@ Details (German): [launcher.md](launcher.md).
 | Left click | walk, talk, pick up, open, attack. Ctrl+click strikes or shoots from where you stand |
 | Right click, 6 to 0 | use a combat art, pick its slot |
 | Space | drink a healing potion, the smallest that covers the missing health |
+| Q, W, E, R | potion against undead, of the mentors, antidote, concentration |
+| B | healing potion for a hurt companion |
+| F1 to F5 | on the combat arts page over an art: bind the key to it; then it puts the art into the chosen slot (with the page closed F1 to F4) |
+| A | collect the loot nearby |
 | Right click on a potion | drink it from the backpack |
 | I, C | inventory with equipment and statistics, statistics only |
 | L, M, hold Tab | quest book, world map, overview map |
 | H | call, mount and leave the horse |
+| P, O, S | pause, options, save window |
+| Keypad + and - | zoom |
 | F6, F9, F8 | save now, save and load |
 | F10 | menu of the engine: settings, saves, statistics, achievements, shared chest; in the main menu and in the game, the game stands still meanwhile |
 | Esc | close windows, then the game menu |
+
+**Keys of the original:** original mode uses them, and **Key layout** in the launcher (Controls) or in F10 chooses them for the normal game. Different there: F combat arts, C combos, H help screens, F6 a sixth bound art, Shift+Space concentration, Ctrl+X and Ctrl+Z quick load and save, Ctrl+B a picture into the folder `Capture`, Ctrl+F the frame rate. The horse has no key then: click it to mount, Shift and a click to dismount, and set a key if you want to call it. Keys you changed yourself stay.
 
 Two keys per action can be set in the menu (F10, Controls), in the launcher or as `key_*` and `key2_*` in `sacred.ini`.
 
@@ -43,7 +51,7 @@ Open **F10 → Saves** while playing to quick save or quick load the same slot a
 
 ## Extras of the engine
 
-All of them are off in original mode (`-original` or the tick box in the launcher): 1024x768, the original's films and menus, default keys.
+All of them are off in original mode (`-original` or the tick box in the launcher): 1024x768, the original's films and menus, the original's keys.
 
 - **Item comparison** in the tooltip: green is better, red is worse than what you wear.
 - **Loot filter:** dims or hides the names of unwanted loot by quality, type and value (`loot_filter`); hold X to see all names.

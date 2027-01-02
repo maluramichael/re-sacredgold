@@ -35,6 +35,7 @@ public:
 protected:
     void declare() override;
     void loaded() override;
+    void changed(const std::string& id) override;
     bool launcher_switch(const std::string& name, const std::function<std::string()>& next) override;
     std::string ini_path(const re::launcher::IniSpec& spec) const override;
     std::vector<std::string> folder_candidates() override;
@@ -47,8 +48,9 @@ protected:
     std::vector<re::launcher::ModConflict> mod_conflicts() override;
 
 private:
-    std::string mods_switch_;   // -mods of the command line, for this run only
-    std::string conflict_key_;  // the mods the cached conflicts belong to
+    KeyLayout key_layout_ = KeyLayout::Modern;  // the layout the key controls stand in
+    std::string mods_switch_;                   // -mods of the command line, for this run only
+    std::string conflict_key_;                  // the mods the cached conflicts belong to
     std::vector<re::launcher::ModConflict> conflicts_;
 };
 

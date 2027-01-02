@@ -124,6 +124,7 @@ UiSettings earlier_values() {
     s.damage_meter = true;
     s.minimap = true;
     s.keys.vk[0][0] = 'B';
+    s.keys.vk[size_t(KeyAction::PotionFollower)][0] = 0;  // newer than the file, its B is taken
     s.quick_cast = true;
     s.opt.sfx_volume = 100;
     s.opt.pickup_auto = 2;

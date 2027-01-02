@@ -34,6 +34,7 @@ struct ArtBar {
     bool night = false;  // ids is the night row
     int selected = 0;
     int min_slots = 0;
+    uint16_t keys[6] = {};  // the arts bound to F1 to F6 on the arts page (0x580D00), 0 none
 
     void show(bool night_row) {
         if (night_row == night) return;

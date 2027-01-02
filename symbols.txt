@@ -381,3 +381,9 @@ Book_Read 0x5CBFC0 f
 Inventory_AddReadBook 0x5DD5D0 f
 ItemType_BookEntry 0x43AEB0 f
 Journal_BuildBooks 0x6B04B0 f
+Keys_Handle 0x618090 f
+UI_HandleKey 0x757840 f
+Potion_UseByKey 0x612FA0 f
+Art_BindKey 0x580D00 f
+View_KeypadZoom 0x60DD20 f
+UI_ShowHelpScreen 0x75B4F0 f

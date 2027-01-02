@@ -23,7 +23,6 @@ constexpr Anchor kBagAnchor = Anchor::BottomLeft;
 constexpr uint32_t kYellowish = 0xffffff80u;
 constexpr int kImageFrame = 174, kImageSort = 71, kImageSortAlt = 73;
 constexpr float kBackgroundX[3] = {0, 256, 512};
-constexpr int kPageCombos = 2;
 // Linke Kanten und Breiten der Reiter, wie zuletzt gerechnet (tab_rect): das Testskript braucht sie ohne Ui
 // (page_target, Hud::over_pages).
 struct TabGeometry {
@@ -69,6 +68,28 @@ bool Hud::over_bar(const UiScale& us, float sx, float sy) const {
                 panel_contains(us, Panel::Column, kRing, sx, sy);
     for (int k = 0; k < 5; ++k) over = over || panel_contains(us, Panel::Bar, potion_slot(k), sx, sy);
     return over;
+}
+
+// F1 to F6 (0x6C1F30): over a learned art of the open arts page the key is bound to it, else the bound art goes into
+// the chosen slot. With the page closed the original only reads F1 to F4.
+void Hud::frame_art_key(Ui& ui, const HudInput& in, game::HeroCharacter& hero) const {
+    if (in.art_key < 1 || in.art_key > 6) return;
+    const int key = in.art_key - 1;
+    const bool page_open = inventory_ && page_ == kPageArts;
+    if (page_open) {
+        float vx = 0, vy = 0;
+        to_panel(ui.scale(), Panel::Backpack, in.mouse_x, in.mouse_y, vx, vy);
+        const std::vector<ArtSpot> spots = art_page_spots(hero.hero_class(), night_);
+        const ArtSpot* spot = art_spot_at(spots, vx - kBackpackWindow.x, vy - kBackpackWindow.y);
+        if (spot && game::find_art(hero, spot->id)) {
+            game::bind_art_key(hero, key, spot->id);
+            return;
+        }
+    }
+    constexpr int kKeysWithoutPage = 4;
+    const uint16_t id = hero.art_bar().keys[key];
+    if (id && (page_open || key < kKeysWithoutPage) && !game::art_refused(hero.hero_class(), id, night_))
+        game::put_art_in_slot(hero, hero.art_bar().selected, id);
 }
 
 bool Hud::frame_pages(Ui& ui, const HudInput& in, game::HeroCharacter& hero, HudFrame& out) {
@@ -163,6 +184,11 @@ void Hud::draw_arts_page(Ui& ui, game::HeroCharacter& hero) {
         const int piece = usable ? ai.vivid : ai.grey;
         if (piece) draw_piece(ui, img, piece, r, kBagAnchor);
         draw_piece(ui, img, kImageFrame, r, kBagAnchor);
+        const auto& keys = hero.art_bar().keys;
+        const auto* const bound = std::find(std::begin(keys), std::end(keys), s.id);
+        if (bound != std::end(keys))
+            ui.text("F" + std::to_string(bound - std::begin(keys) + 1), font1(kYellowish), r.x + 6, r.y + 20,
+                    TextAlign::Left, 1.0f, kBagAnchor);
     }
 }
 

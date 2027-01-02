@@ -55,6 +55,7 @@ constexpr uint32_t kTagFoe = save_tag('L', 'F', 'O', 'E');       // the foe kill
 constexpr uint32_t kTagKept = save_tag('K', 'E', 'P', 'T');      // kept_creatures.h; without it none
 constexpr uint32_t kTagKills = save_tag('R', 'K', 'I', 'L');     // region_kills.h; without it full counters
 constexpr uint32_t kTagPotions = save_tag('P', 'O', 'T', 'N');   // potions and poison at work; without it none
+constexpr uint32_t kTagArtKeys = save_tag('A', 'K', 'E', 'Y');   // the arts on F1 to F6; without it none
 constexpr uint32_t kTagBooks = save_tag('B', 'O', 'O', 'K');     // the read books; without it none
 constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
 constexpr uint32_t kTagScriptWorld = save_tag('S', 'W', 'L', 'D');  // Pools und Regionen (script_world.h)
@@ -1219,6 +1220,8 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
         read_potions(r, st.character.potions);
     } else if (tag == kTagBar) {
         read_bar(r, st.character.art_bar);
+    } else if (tag == kTagArtKeys) {
+        for (uint16_t& id : st.character.art_bar.keys) id = r.u16();
     } else if (tag == kTagNightBar) {
         read_row(r, st.character.art_bar.other);
     } else if (tag == kTagArts) {
@@ -1247,7 +1250,7 @@ bool is_core_tag(uint32_t t) {
            t == kTagCombos || t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions ||
            t == kTagBar || t == kTagArts || t == kTagSpells || t == kTagNightBar || t == kTagSides ||
            t == kTagSurvival || t == kTagFoe || t == kTagClock || t == kTagKept || t == kTagKills || t == kTagRisen ||
-           t == kTagPotions || t == kTagBooks || t == kTagHardcore;
+           t == kTagPotions || t == kTagBooks || t == kTagHardcore || t == kTagArtKeys;
 }
 
 constexpr bool kFlying = true;
@@ -1508,6 +1511,12 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         SaveWriter night;
         write_row(night, s.character().art_bar().row(true));
         append_section(out, kTagNightBar, night);
+        const uint16_t(&keys)[6] = s.character().art_bar().keys;
+        if (std::any_of(std::begin(keys), std::end(keys), [](uint16_t id) { return id != 0; })) {
+            SaveWriter bound;
+            for (const uint16_t id : keys) bound.u16(id);
+            append_section(out, kTagArtKeys, bound);
+        }
     }
     {
         SaveWriter w;

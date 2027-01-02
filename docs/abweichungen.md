@@ -12,15 +12,20 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 | Ränder breiter und hoher Schirme | gibt es nicht | unscharfes, abgedunkeltes Abbild in den Menüs; im Spiel schwarz | module-ui, module-gfx |
 | Fenster, randlos, Alt+Enter, Mausfang | Vollbild | drei Modi, Alt+Enter wird gespeichert, Maus nur im Spiel nach Klick gefangen | module-gfx |
 | HUD auf breiten Schirmen | nur 1024x768 | Gruppen an den Schirmrändern verankert | module-hud |
-| Taste C | kein Statistikfenster allein | C öffnet die Werte | module-hud |
+| Key C | combos page of the inventory | our layout: the statistics alone. The layout of the original (original mode, or `key_layout = original`) opens the combos | module-ui "Keys" |
 | "+" für eine neue Fertigkeit | nur sichtbar, solange Punkte warten (`0x6AA572`) | auch ohne freie Punkte, solange eine Wahl offen ist | module-hud |
-| Belegung der Kunstplätze | über die Zauberseite und F1 bis F6, im Spielstand | Seite Kampfkünste im Inventar (seit 21.12.2026) und rechte Taste auf dem Platz; F1 bis F6 fehlen; ein Platz lässt sich nicht leeren (leere füllt `fill_art_bar`, auch in der Nachtreihe der Vampirin, die im Original leer beginnt) | module-hud, module-combat |
+| Belegung der Kunstplätze | über die Zauberseite und F1 bis F6, im Spielstand | ebenso (F6 nur in der Belegung des Originals) und rechte Taste auf dem Platz; ein Platz lässt sich nicht leeren (leere füllt `fill_art_bar`, auch in der Nachtreihe der Vampirin, die im Original leer beginnt) | module-ui "Keys", module-hud, module-combat |
+| Keys 1 to 5 | weapon sets 1 to 5 (`0x6E1BC0`) | no effect: the engine has weapon set 1 only | module-hud |
+| Key N | window with the players and their connection, multiplayer only (`0x757840`) | no effect: our multiplayer has no such window, Ctrl+F11 shows the connection | module-net |
+| Key T | switches a state bit of the interface (`0x757840`) whose effect is not known; the printed key list does not name it | no effect | module-ui "Keys" |
+| Key left of the 1 | console of the original (`0x618090`) | no effect: the cheats are in the F10 menu | module-ui |
+| Page up and down | scroll the chat (`0x618090`) | zoom in steps, also in original mode: the chat does not scroll | module-ui "Keys" |
 | Taste 0 | fünfter Kunstplatz | ebenso; die eigene Zoom-Rückstellung liegt auf Pos1 | module-combat |
 | Wartende Teile beim Leeren eines Sockels | gehen verloren (`0x6A27B0`) | zurück in den Rucksack | module-smith |
 | Speichern mit offenem Schmiedefenster | nicht möglich | das Fenster schließt vorher, die Werkbank geht in den Rucksack | module-smith |
 | Pferd im Sattel | das Pferd wird gesteuert, der Reiter sitzt auf seinem Knochen (`0x4F4770`) | der Held wird gesteuert, das Pferd folgt jedes Bild seiner Stelle | module-horses |
 | Eingang, Treppe und Teleport für Reiter | Treppen und Teleporte sperrt der Schritt, der Eingang nimmt das Pferd nicht auf | alle vier Arten sperren die Zelle | module-horses |
-| Pferd rufen, besteigen, absteigen | Knopf des Pferdes in der Bildnisspalte | Taste H, Umschalt und Klick auf das Pferd | module-horses |
+| Pferd rufen, besteigen, absteigen | Knopf des Pferdes in der Bildnisspalte | no button: our layout has key H. In the layout of the original H is the help and the horse has no key until the player sets one; a click on it mounts, shift and a click dismount, only calling it from afar needs the key | module-horses |
 | Aufsitzen und Absteigen | spielen die Bewegungen 165 und 167 | sofort | module-horses |
 | Stufe eines nachgestellten Pferdes im Stall | nach den Stufen des Sektors (`0x537270`) | Stufe des Helden | module-horses |
 | Spielstand des Originals mit Reiter | das Pferd mit Klasse, Stufe und Leben | ein neues Pferd der Klasse 1 und Stufe 1 unter dem Helden | module-horses, module-savegame |

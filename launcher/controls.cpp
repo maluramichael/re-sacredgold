@@ -186,7 +186,13 @@ void declare_controls(Builder& b) {
         .with_help("The key of a combat art slot casts at the pointer. Never in original mode.");
     re::launcher::add_menu_key(b.model, "game", "", key_name(b.defaults.menu_key));
 
-    // Two keys per action; "none" is free. In original mode the keys of the original apply.
+    b.ini(Kind::Choice, "key_layout", "Key layout")
+        .with_choices({{"modern", "re-sacredgold"}, {"original", "Original 2.28"}})
+        .with_help(
+            "Original: F combat arts, C combos, H help, F1 to F6 bound arts, Ctrl+X and Ctrl+Z quick load and save. "
+            "Keys you changed stay. Original mode always takes the original layout.");
+
+    // Two keys per action; "none" is free.
     std::vector<std::string> names{"none"};
     for (int vk = 1; vk < 255; ++vk)
         if (bind_key_allowed(vk)) names.push_back(key_name(vk));

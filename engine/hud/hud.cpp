@@ -195,6 +195,7 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
     const FramePass pass{item_input, hero, who, out};
     const int n = bar_slots(hero.level());
     frame_keys(in, hero, out);
+    frame_art_key(ui, in, hero);
 
     // Wo die Maus die Welt nicht erreicht.
     bar_slots_ = n;
@@ -246,15 +247,27 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
     return out;
 }
 
+// The key of a page closes the inventory on that page and turns to it on another one (0x757840).
+void Hud::toggle_page(int page, game::HeroCharacter& hero) {
+    if (inventory_ && page_ != page) {
+        page_ = page;
+        held_art_ = 0;
+        held_combo_ = -1;
+        return;
+    }
+    opened_ = !inventory_;
+    set_inventory_open(!inventory_, &hero);
+    if (inventory_) page_ = page;
+}
+
 void Hud::frame_keys(const HudInput& in, game::HeroCharacter& hero, HudFrame& out) {
     // Von Hand geöffnet (Taste, Knopf, "+"): der Ton des Fensters, im nächsten Bild; Händler und Truhe bringen ihren
     // mit.
     if (opened_) out.sounds.push_back(kSoundInventory);
     opened_ = false;
-    if (in.key_inventory) {
-        opened_ = !inventory_;
-        set_inventory_open(!inventory_, &hero);
-    }
+    if (in.key_inventory) toggle_page(kPageBackpack, hero);
+    if (in.key_arts) toggle_page(kPageArts, hero);
+    if (in.key_combos) toggle_page(kPageCombos, hero);
     if (in.key_character) {
         stats_ = !stats_;
         learning_ = false;
@@ -266,6 +279,7 @@ void Hud::frame_keys(const HudInput& in, game::HeroCharacter& hero, HudFrame& ou
     }
     out.collect = in.key_collect;
     if (in.key_potion && !hero.fallen()) drink(hero, 0, out);
+    if (in.potion_kind > 0 && !hero.fallen()) drink(hero, in.potion_kind, out);
 }
 
 bool Hud::over_bar_or_windows(Ui& ui, const HudInput& in, game::HeroCharacter& hero) const {

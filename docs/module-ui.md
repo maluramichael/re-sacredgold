@@ -151,11 +151,41 @@ The display of anvil (`re/perf.h`, re-playbook handbook 52): off by default, **C
 
 The renderers draw it in `end_frame` after the capture (`engine/gfx/renderer_overlay.cpp`), so `-shot`, script shots, save thumbnails and recordings never hold it. It is also switched off under the autopilot, `-shot`, `-script` and in hidden runs (`engine/core/performance_display.h`); `SACRED_PERF_TEST` lifts only the last one, for a test of the display itself. In a network game the host reports the round trip to every player, a guest the one to the host, both the packet totals; lost packets are not counted (`app/net_play.cpp`, `report_performance`).
 
-## Tastenbelegung und Quick cast (#3347)
+## Keys (#3347, SAC-9356)
 
-Eigene Ergänzung der Engine (`engine/ui/key_binds.h`). 16 Aktionen mit je zwei Tasten: Inventar, Charakter, Questbuch, Weltkarte, Heiltrank, Einsammeln, Pferd, Kamera folgt, Schnellspeichern, Schnellladen, Jetzt speichern, Kampfkunst 1 bis 5. Die Vorgaben sind die Tasten wie bisher. In `sacred.ini` stehen sie als `key_<aktion>` und `key2_<aktion>` (`none` für frei), im Menü unter Controls (die zweite Belegung trägt den Zusatz `(2)`). Eine Zeile wählen, Enter, neue Taste drücken; Rücktaste macht frei, Esc bricht ab; eine schon vergebene Taste wandert zur neuen Zeile. Belegbar sind Buchstaben, Ziffern, Leertaste, F1 bis F12, Einfg, Entf, Ende. Fest bleiben Esc, Enter, Tab, Bild auf und ab, Pos1. Die Taste des Menüs hat Vorrang.
+`engine/ui/key_binds.h` holds the actions, two keys each, and two layouts that give the keys the player has not chosen: ours (`key_layout = modern`, the default) and the one of the original (`key_layout = original`). Original mode always takes the layout of the original. In `sacred.ini` the keys are `key_<action>` and `key2_<action>` (`none` for free). Launcher (Controls) and F10 menu (tab Controls) change them; choosing another layout moves only the keys that were still those of the old one. A default gives way when the player uses its key elsewhere or as `loot_key`.
 
-`quick_cast = 1`: die Taste eines Kunstplatzes wählt ihn und wirkt die Kunst sofort auf Kreatur und Punkt unter dem Zeiger, wie die rechte Maustaste. Im Original-Modus gelten immer die Vorgaben und kein Quick cast. Geprüft: `key_binds_settings_and_menu`.
+In the menu: choose a row, Enter, press the new key; Backspace frees it, Esc cancels; a key in use moves to the new row. Letters, digits, Space, F1 to F12, Insert, Delete and End can be bound. Fixed are Esc, Enter, Tab (area map), page up and down, Home and the keypad's plus and minus (zoom). The key of the menu (F10) goes first.
+
+What the original 2.28 reads, and where:
+
+| Key | Original | Address | Ours |
+|---|---|---|---|
+| I, F, C | inventory on the page backpack, combat arts, combos; the key of the open page closes it | `0x757840` | I the same, C the statistics, F the camera, the pages without a key |
+| L, M, O, S | log book, world map, options, save window | `0x757840` | the same |
+| H | help screens | `0x757840`, `0x75B4F0` | horse |
+| P | pause, only in a game alone | `0x618090` | the same |
+| A | collect | `0x618090` | the same |
+| Space, Shift+Space | healing potion, potion of concentration | `0x612FA0` | Space the same |
+| Q, W, E, R | potion against undead, of the mentors, antidote, concentration | `0x618090` | the same |
+| B | healing potion for a follower | `0x612FA0` | the same |
+| 6 to 0 | art slots 1 to 5 | `0x6E1BC0` | the same |
+| F1 to F6 | bound combat arts | `0x6C1F30`, `0x580D00` | F1 to F5, F6 saves |
+| F8, F9 | quick load, quick save | `0x618090` | the same |
+| Ctrl+X, Ctrl+Z | quick load, quick save | `0x618090` | none |
+| Ctrl+B | picture into `Capture` | `0x648660` | none |
+| Ctrl+F | frame rate | `0x618090`, drawn at `0x60F340` | none (Ctrl+F11) |
+| keypad + and - | zoom from half to double size | `0x60DD20`, `0x628310` | the same |
+
+- **Follower potion** (`game/follower_potion.h`): among the followers below 99 % of their health (`0x891F60`) the one with the smallest full health gets it, not the one who lost most.
+- **Bound arts** (`Hud::frame_art_key`): over a learned art on the open arts page the key is bound to it, the same key again frees it, and an art has one key. Otherwise the key puts its art into the chosen slot. With the page closed the original only reads F1 to F4. The save keeps them (`AKEY`). Own addition: the page shows the key on the art.
+- **Keypad zoom** (`game/key_zoom.h`): the view's extent changes by 1.5 a second while the key is held and glides on to half, normal or double size after it. The sizes are relative to the zoom the game starts with.
+- **Help screens** (`hud/help_screens.h`): seven lists of texts, chosen by the open window (world, inventory, smith, combo master, merchant, map, exchange of runes). Places, widths and text numbers are the original's; the dark box fitted to the text is our choice.
+- **Pause**: the world stands still and takes no orders and no potions; P or Esc ends it. That orders are refused is our choice.
+- **Ctrl+F** goes through the levels of our performance display, **Ctrl+B** writes BMP instead of TGA.
+- What is missing is in [abweichungen.md](abweichungen.md).
+
+`quick_cast = 1`: the key of an art slot chooses it and casts at once at the creature and point under the pointer, like the right mouse button. Never in original mode. Tests: `key_binds_settings_and_menu`, `key_*` in `tests/test_key_layout.cpp`, `launcher_key_layout`.
 
 ## Ton
 

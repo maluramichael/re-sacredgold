@@ -5,7 +5,10 @@
 #include <cstdlib>
 #include <sstream>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
+
+#include "ui/key_names.h"
 
 namespace sacred::flow {
 namespace {
@@ -37,6 +40,7 @@ const char* const kStates[] = {"logos", "startup", "menu", "loading", "movie", "
 const char* const kTargets[] = {"campaign", "underworld", "options", "extras", "exit",        "start",   "back",
                                 "resume",   "yes",        "menu",    "quit",   "multiplayer", "refresh", "join",
                                 "create",   "direct",     "ok",      "cancel", "credits"};
+constexpr std::string_view kPress = "keypress ";  // in front of the text of a key pressed for its binding
 const char* const kKeys[] = {"esc", "enter",     "space",  "up", "down", "left", "right", "i", "c",
                              "l",   "backspace", "delete", "m",  "f10",  "pgup", "pgdn",  "h"};
 
@@ -53,6 +57,20 @@ std::string script_from_lines(const std::string& file_text) {
     std::stringstream lines(file_text);
     std::string line, out;
     while (std::getline(lines, line)) out += trim(line.substr(0, line.find('#'))) + ';';
+    return out;
+}
+
+KeyPress parse_key_press(const std::string& text) {
+    KeyPress out;
+    std::string name = text;
+    const auto take = [&name](const std::string& prefix) {
+        if (name.compare(0, prefix.size(), prefix) != 0) return false;
+        name.erase(0, prefix.size());
+        return true;
+    };
+    out.ctrl = take("ctrl+");
+    out.shift = take("shift+");
+    out.vk = (std::max)(0, key_code(name));
     return out;
 }
 
@@ -180,6 +198,11 @@ std::vector<ScriptStep> parse_script(const std::string& text) {
             if (!one_of(args[0], kKeys)) throw std::runtime_error(where + ": unbekannte Taste \"" + args[0] + "\"");
             step.kind = ScriptStep::Kind::Key;
             step.text = args[0];
+        } else if (name == "keypress") {
+            need(1, 1);
+            if (parse_key_press(args[0]).vk == 0) throw std::runtime_error(where + ": unknown key \"" + args[0] + "\"");
+            step.kind = ScriptStep::Kind::Key;
+            step.text = std::string(kPress) + args[0];
         } else if (name == "walk") {
             need(2, 3);
             step.kind = ScriptStep::Kind::Walk;
@@ -424,6 +447,7 @@ ScriptFrame ScriptPlayer::frame(int32_t now_ms, const std::string& state, const 
             if (m.shift >= 0) shift_ = m.shift != 0;
             if (m.tab >= 0) tab_ = m.tab != 0;
             f.typed += m.typed;
+            if (m.key.compare(0, kPress.size(), kPress) == 0) f.press = parse_key_press(m.key.substr(kPress.size()));
             if (m.key == "esc")
                 f.esc = true;
             else if (m.key == "enter")

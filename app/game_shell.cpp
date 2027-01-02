@@ -43,6 +43,7 @@
 #include "flow/soundtrack.h"
 #include "game/arts.h"
 #include "game/camera.h"
+#include "game/follower_potion.h"
 #include "game/hero_character.h"
 #include "game/horses.h"
 #include "game/mod_scripts.h"
@@ -66,6 +67,7 @@
 #include "input_frame.h"
 #include "interact/interaction.h"
 #include "interact_view.h"
+#include "key_play.h"
 #include "menu_play.h"
 #include "model/mdl.h"
 #include "model/render.h"
@@ -128,17 +130,18 @@ private:
     ScriptParts script_parts();
     void refresh_saves();
     void handle_save_event(const FrontendEvent& e);
-    int esc_sub_ = 0;        // Menü im Spiel: 0 das Menü, 1 Optionen, 2 Fenster der Spielstände
+    // Menü im Spiel: 0 das Menü, 1 Optionen, 2 Fenster der Spielstände, 3 options opened by their key
+    int esc_sub_ = 0;
     SavePlay saves_;         // Spielstände (save_play.h)
     AutosavePlay autosave_;  // Auto-Save der Engine (autosave_play.h), nie im Original-Modus
     void autosave_frame(double dt, const flow::FoeSurvey& foes);
     AchievementPlay achievements_;  // Erfolge (achievement_play.h), nie im Original-Modus
     void achievements_frame(double dt);
-    // Tastenbelegung (ui/key_binds.h): im Original-Modus immer die Vorgaben.
-    KeyBinds keys_now() const { return original_ ? KeyBinds() : settings_.keys; }
-    bool bound(KeyAction a) {
-        return key_active(keys_now(), a, settings_.menu_key, [this](int vk) { return keys_.edge(*window_, vk); });
-    }
+    KeyPlay key_play_{KeyParts{window_, keys_, settings_, original_, sf_.press}};
+    void handle_keys(const KeyRequests& keys);
+    void open_game_screen(Screen screen);
+    void store_performance_level();
+    hud::HelpScreen help_screen() const;
     void start_events();
     void begin_load(int slot);
     bool load_from_game_ = false;  // der laufende Ladevorgang eines Spielstands kam aus dem Spiel, nicht aus dem Menü
@@ -158,6 +161,7 @@ private:
         hud::HudFrame hud;
     };
     struct InterfaceInput {
+        bool map_key = false;
         hud::HudInput hud;
         bool manual = false;  // the keys of the window count
         bool right = false;   // right button held
@@ -177,7 +181,7 @@ private:
     WindowFrames frame_windows(hud::HudInput& hi);
     void play_ui_sounds(const std::vector<uint32_t>& sounds);
     bool world_input(const UiInput& in, const GameFrame& gf);
-    void world_keys();
+    void world_keys(double dt);
     void update_world(double dt, double day_minutes);
     void play_script_voice();
     void follow_camera(double dt);
@@ -1026,6 +1030,7 @@ void GameShell::leave_game() {
     autosave_.reset();
     achievements_.reset();
     jumped_ = false;
+    key_play_.resume();
     chest_play_.close();
     hud_.set_inventory_open(false);
     book_.reset();
@@ -1101,23 +1106,51 @@ GameShell::InterfaceInput GameShell::read_interface_input(const UiInput& in, con
     ii.right = sf_.right || (manual && window_->mouse_right());
     hi.right_pressed = ii.right && !prev_right_;
     prev_right_ = ii.right;
-    const bool k_i = bound(KeyAction::Inventory), k_c = bound(KeyAction::Character);
-    const bool k_space = bound(KeyAction::Potion), k_l = bound(KeyAction::QuestBook);
-    // Schnellspeichern F9 (Platz 0, QUICKSAVE) und Schnellladen F8, wie im Original (saves.md "Seen").
-    const bool k_qs = bound(KeyAction::QuickSave), k_ql = bound(KeyAction::QuickLoad);
-    if (manual && k_qs && !interact_->window_open()) saves_.save(0, "QUICKSAVE", session_.get(), interact_.get());
-    if (manual && k_ql) begin_load(0);
-    // Jetzt speichern (Auto-Save, Vorgabe F6).
-    if (bound(KeyAction::SaveNow) && manual) autosave_.request_now();
-    hi.key_inventory = sf_.key_i || (manual && k_i);
-    hi.key_character = sf_.key_c || (manual && k_c);
-    hi.key_potion = sf_.space || (manual && k_space);
-    hi.key_collect = bound(KeyAction::Collect) && manual;
-    hi.key_book = sf_.key_l || (manual && k_l);
+    const KeyRequests keys = key_play_.read(hi, manual, !net_->in_session());
+    ii.map_key = keys.map;
+    handle_keys(keys);
+    hi.key_inventory = hi.key_inventory || sf_.key_i;
+    hi.key_character = hi.key_character || sf_.key_c;
+    hi.key_potion = hi.key_potion || sf_.space;
+    hi.key_book = hi.key_book || sf_.key_l;
     hi.key_escape = in.key_escape && !gf.chat_open;
     hi.dt = gf.dt;
-    hi.shift = manual && window_->key_down(VK_SHIFT);
+    if (key_play_.paused()) {  // own choice: the game at rest takes no orders and no potions
+        hud::HudInput still;
+        still.mouse_x = hi.mouse_x, still.mouse_y = hi.mouse_y;
+        hi = still;
+    }
     return ii;
+}
+
+void GameShell::handle_keys(const KeyRequests& keys) {
+    // Schnellspeichern F9 (Platz 0, QUICKSAVE) und Schnellladen F8, wie im Original (saves.md "Seen").
+    if (keys.quick_save && !interact_->window_open()) saves_.save(0, "QUICKSAVE", session_.get(), interact_.get());
+    if (keys.quick_load) begin_load(0);
+    // Jetzt speichern (Auto-Save, Vorgabe F6).
+    if (keys.save_now) autosave_.request_now();
+    if (keys.options) open_game_screen(Screen::Options);
+    if (keys.save_window) open_game_screen(Screen::Saves);
+    if (keys.heal_follower && game::heal_follower(*session_)) play_ui_sounds({hud::kSoundDrink[0], hud::kSoundUseItem});
+    if (keys.next_performance_level && performance_.next_level()) store_performance_level();
+    if (!keys.screenshot) return;
+    const std::string path = next_screenshot_path();
+    if (!path.empty()) shots_.push_back(path);
+}
+
+// The menu over the game, at once on the options or the save window; both return to the game.
+void GameShell::open_game_screen(Screen screen) {
+    if (flow_.state() != State::Playing) return;
+    flow_.escape();
+    if (flow_.state() != State::GameMenu) return;
+    sf_.press = flow::KeyPress();  // used up: the same key closes the options
+    if (screen == Screen::Options) {
+        esc_sub_ = 3;
+        fe_->open(screen);
+    } else {
+        esc_sub_ = 2;
+        fe_->open_saves(true);
+    }
 }
 
 hud::HudFrame GameShell::frame_interface(const UiInput& in, InterfaceInput& ii, double day_minutes) {
@@ -1151,8 +1184,7 @@ hud::MapFrame GameShell::frame_maps(const UiInput& in, InterfaceInput& ii) {
     hud::MapInput mi;
     mi.left_down = in.mouse_down;
     mi.right_down = ii.right;
-    const bool k_m = bound(KeyAction::Map);
-    mi.key_m = sf_.key_m || (ii.manual && k_m);
+    mi.key_m = sf_.key_m || ii.map_key;
     mi.overview_held = sf_.tab || (ii.manual && (window_->key_down(VK_TAB) || window_->mouse_middle()));
     // Teleportersteine (#3748): mit waypoint_map wählt die Weltkarte das Ziel statt der Liste (Hauptwelt, nie im
     // Original-Modus).
@@ -1210,6 +1242,10 @@ void GameShell::play_ui_sounds(const std::vector<uint32_t>& sounds) {
 // Zeiger und Tasten in der Welt. true: Esc ging an das Spiel.
 bool GameShell::world_input(const UiInput& in, const GameFrame& gf) {
     const bool own_keys = this->manual() && !gf.chat_used && !net_->chat_open() && !gf.menu_typing;
+    if (key_play_.paused() && !gf.menu_typing) {
+        if (in.key_escape) key_play_.resume();
+        return in.key_escape;
+    }
     WorldPointer pointer;
     pointer.x = in.mouse_x;
     pointer.y = in.mouse_y;
@@ -1222,9 +1258,10 @@ bool GameShell::world_input(const UiInput& in, const GameFrame& gf) {
     pointer.click_used = gf.hud.click_used;
     pointer.over_menu = menu_play_.over(in.mouse_x, in.mouse_y);
     world_control_.mouse(world_targets(), pointer, game_time_, gf.dt);
-    WorldControl::cast_art(world_targets(), pointer, gf.art_click,
-                           {own_keys, settings_.quick_cast && !original_, [this](KeyAction a) { return bound(a); }});
-    if (own_keys) world_keys();
+    WorldControl::cast_art(
+        world_targets(), pointer, gf.art_click,
+        {own_keys, settings_.quick_cast && !original_, [this](KeyAction a) { return key_play_.pressed(a); }});
+    if (own_keys) world_keys(gf.dt);
     if (sf_.key_h && interact_ && interact_->horse_key()) log_line("Pferdetaste");
     bool esc_used = false;
     if (in.key_escape && !gf.chat_used) {
@@ -1243,14 +1280,14 @@ bool GameShell::world_input(const UiInput& in, const GameFrame& gf) {
     return esc_used;
 }
 
-void GameShell::world_keys() {
+void GameShell::world_keys(double dt) {
+    view_.zoom = key_play_.zoom(view_.zoom, zoom_base_, dt);
     if (keys_.edge(*window_, VK_PRIOR)) view_.zoom = (std::min)(4.0, view_.zoom * 1.25);
     if (keys_.edge(*window_, VK_NEXT)) view_.zoom = (std::max)(0.25, view_.zoom / 1.25);
     if (window_->key_down(VK_HOME)) view_.zoom = zoom_base_;
-    if (key_active(keys_now(), KeyAction::Follow, settings_.menu_key, [this](int vk) { return window_->key_down(vk); }))
-        follow_ = true;
+    if (key_play_.pressed(KeyAction::Follow)) follow_ = true;
     // Das eigene Pferd rufen, besteigen oder absteigen (Knopf der Bildnisspalte im Original, Vorgabe H).
-    if (bound(KeyAction::Horse) && interact_ && interact_->horse_key()) log_line("Pferdetaste");
+    if (key_play_.pressed(KeyAction::Horse) && interact_ && interact_->horse_key()) log_line("Pferdetaste");
 }
 
 void GameShell::update_world(double dt, double day_minutes) {
@@ -1260,7 +1297,7 @@ void GameShell::update_world(double dt, double day_minutes) {
     const Clock tu;
     // Die Weltkarte hält ein Spiel allein an (0x6C7BB0).
     const bool map_pause = maps_.world_open() && !net_->in_session();
-    const bool menu_pause = menu_play_.is_open() && !net_->in_session();
+    const bool menu_pause = (menu_play_.is_open() || key_play_.paused()) && !net_->in_session();
     s.shake().set_enabled(settings_.opt.screen_quake != 0);
     s.shake().update(dt);  // before the session: what it sends now starts at its full height
     if (!map_pause && !menu_pause && (!interact_ || !interact_->paused())) s.update(dt);
@@ -1399,6 +1436,8 @@ void GameShell::draw_game(const UiInput& in, const GameFrame& gf) {
         book_.draw(*game_ui_, s.character());
         maps_.draw_world(*game_ui_, s, interact_.get(), gf.day_minutes);
     }
+    game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
+    key_play_.draw(*game_ui_, s.data(), help_screen());
     saves_.picture().begin_frame(flow_.state());  // vor den Menüs: sie können noch in diesem Bild ins Spiel schalten
     draw_game_menu(in, gf.esc_used);
     if (s.has_character()) draw_game_cursor(in);
@@ -1496,11 +1535,22 @@ void GameShell::draw_game_menu(const UiInput& in, bool esc_used) {
         fe_->frame_esc_menu(r_.get(), r_->width(), r_->height(), menu_in, !interact_->window_open());
         return;
     }
-    fe_->frame(r_.get(), r_->width(), r_->height(), in);
+    UiInput sub_in = in;
+    if (esc_sub_ == 3 && key_play_.pressed(KeyAction::Options)) sub_in.key_escape = true;  // the key closes them again
+    fe_->frame(r_.get(), r_->width(), r_->height(), sub_in);
     if (fe_->screen() == Screen::Main) {
-        if (esc_sub_ == 2) flow_.resume();  // Zurück und Speichern schließen das Fenster, das Spiel geht weiter
+        if (esc_sub_ != 1) flow_.resume();  // Zurück und Speichern schließen das Fenster, das Spiel geht weiter
         esc_sub_ = 0;
     }
+}
+
+hud::HelpScreen GameShell::help_screen() const {
+    if (maps_.world_open()) return hud::HelpScreen::Map;
+    if (interact_->mastering())
+        return master_.page() == 0 ? hud::HelpScreen::ComboMaster : hud::HelpScreen::RuneExchange;
+    if (interact_->trading()) return hud::HelpScreen::Trade;
+    if (interact_->smithing()) return hud::HelpScreen::Smith;
+    return hud_.inventory_open() ? hud::HelpScreen::Inventory : hud::HelpScreen::World;
 }
 
 void GameShell::draw_game_cursor(const UiInput& in) {
@@ -1631,6 +1681,10 @@ void GameShell::open_autopilot() {
 void GameShell::performance_key() {
     if (!performance_.key(*window_)) return;
     keys_.edge(*window_, re::perf::kKey);  // used up: whatever else is bound to F11 sees no press
+    store_performance_level();
+}
+
+void GameShell::store_performance_level() {
     UiSettings s = fe_->settings();
     s.performance_display = performance_.level();
     menu_play_.apply_menu_settings(s);
