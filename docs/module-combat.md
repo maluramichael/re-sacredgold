@@ -134,7 +134,7 @@ Read in the exe (SAC-9339): the decision at `0x532BD6` to `0x533050`, the rising
 - Exorcism (effect 863, sets 54 and 61) kills for good (`0x532D39` to `0x532E36`, its chance against R(0, 99)). In a network game every death is final (`0x532DE1`). The rolls for fire and exorcism are drawn at the death of every undead.
 - It lies for more than 4 s from its death, then stands up with a half, a third or a quarter of its full health (`0x541EBC`).
 - The first death gives no loot, no experience and no count, neither for `SetOnKill` nor for the region (`0x533C78`; `0x534786` jumps over both to `0x5337AB`). The alarm of the group and the death function come at the first death already (`0x5337CE`, `0x53E915`). A death without a killer (`SetHP` 0) is final.
-- The purple potion sets `rules::LastBlow::purple_potion` while it works (`module-rules.md` "Potions"). Open: the engine does not have the bonus against the undead yet, `rules::LastBlow` has a field for it. Missing too are the effect at the rising (object `0x30D`) and the health that types 48, 80 and 81 take from a killer of a lower level when they fall (`0x532EDF` to `0x53302E`).
+- The purple potion sets `rules::LastBlow::purple_potion` while it works (`module-rules.md` "Potions"). Open: a bonus against the undead does not reach `rules::LastBlow::bonus_undead` yet. Missing too are the effect at the rising (object `0x30D`) and the health that types 48, 80 and 81 take from a killer of a lower level when they fall (`0x532EDF` to `0x53302E`).
 
 ### Erfahrung, Stufen, Beute
 
