@@ -4,6 +4,7 @@
 #include <string>
 
 #include "gamedata/gamedata.h"
+#include "rules/balance.h"
 #include "rules/item_quality.h"
 #include "rules/item_rules.h"
 
@@ -118,6 +119,7 @@ int bonus_percent(const Balance& b, const ItemValues& v, int slot, bool jewel) {
         most = b.effect_record(effect, 3);
     if (most <= 0) return 0;
     const float factor = jewel ? b.effect_record(effect, 5) : 1.0f;
+    // NOLINTNEXTLINE(bugprone-incorrect-roundings): cut after adding a half like the original, never negative.
     const int p = static_cast<int>(float(v.bonus_value[slot]) * factor * 100.0f / most + 0.5f);
     return (v.bonus_condition[slot] & 0xFF) > 1 ? p / 8 : p;
 }
@@ -149,38 +151,54 @@ uint32_t staff_number(const ItemValues& v) {
            uint32_t(std::min(std::max(*best - 2, 0), 3));
 }
 
-}  // namespace
+// Gauntlets and mage's staffs keep the name of their type, unless it is a piece of a set or a better one.
+uint32_t own_name(const GameData& g, uint32_t root) {
+    const WeaponRecord* w = g.weapons.find(root);
+    if (!w || w->set_number || ((w->values.flags >> 16) & 0xF) >= 4) return 0;
+    return key_of(g, std::to_string(root));
+}
 
-uint32_t made_item_name(const GameData& g, const Balance& b, Random& r, int category, int family, const ItemValues& v) {
-    const uint32_t root = root_type(g.weapons, v.type);
-    if (!root) return 0;
-    const uint32_t generic = key_of(g, std::string("EWT_") + kWords[family >= 0 && family < kWordCount ? family : 0]);
-    const WeaponRecord* weapon = category == cat::Weapon ? g.weapons.find(v.type) : nullptr;
-    const int kind = weapon ? weapon->weapon_kind : 0;
-    if (family < 0) family = family_by_kind(g, root, kind);
-    if (family == kTwoHandedSword && kind == 1) family = kSword;
-    if ((family == kGloveFamily && category == cat::Weapon) || family == kStaffFamily) {
-        // These keep the name of their type, unless it is a piece of a set or a better one.
-        const WeaponRecord* w = g.weapons.find(root);
-        const bool plain = w && !w->set_number && ((w->values.flags >> 16) & 0xF) < 4;
-        const uint32_t own = plain ? key_of(g, std::to_string(root)) : 0;
-        if (own) return own;
-    }
-    if (family == kStaffFamily) {
-        r.next();  // a number the original rolls and never uses
-        const uint32_t number = staff_number(v);
-        const uint32_t named = number ? key_of(g, std::to_string(number)) : 0;
-        return named ? named : key_of(g, "EWT_MAGIERSTAB");
-    }
-    std::string name = std::string("Gen_") + quality_word(int((v.flags >> 16) & 0xF)) + element_word(v);
-    if (family >= 0 && family < kWordCount) name += family == kCannonFamily ? "Kanone" : kWords[family];
-    const int digit = bonus_digit(b, v, category == cat::Ring || category == cat::Amulet);
+uint32_t staff_name(const GameData& g, Random& r, const ItemValues& v) {
+    r.next();  // a number the original rolls and never uses
+    const uint32_t number = staff_number(v);
+    const uint32_t key = number ? key_of(g, std::to_string(number)) : 0;
+    return key ? key : key_of(g, "EWT_MAGIERSTAB");
+}
+
+// The name with the highest digit up to this one that global.res has, 0 without any.
+uint32_t name_with_digit(const GameData& g, Random& r, const std::string& name, int digit) {
     for (int n = digit; n > 0; --n)
         if (const uint32_t key = key_of(g, name + std::to_string(n))) return key;
     if (digit == 0 && (r.next() & 1))
         if (const uint32_t key = key_of(g, name + "1")) return key;
-    const uint32_t key = key_of(g, name);
-    return key ? key : generic;
+    return key_of(g, name);
+}
+
+bool has_word(int family) {
+    return family >= 0 && family < kWordCount;
+}
+
+}  // namespace
+
+uint32_t made_item_name(const GameData& g, Random& r, const NamedItem& item) {
+    const ItemValues& v = item.values;
+    const uint32_t root = root_type(g.weapons, v.type);
+    if (!root) return 0;
+    const bool weapon = item.category == cat::Weapon;
+    if ((item.family == kGloveFamily && weapon) || item.family == kStaffFamily)
+        if (const uint32_t own = own_name(g, root)) return own;
+    if (item.family == kStaffFamily) return staff_name(g, r, v);
+
+    const WeaponRecord* record = weapon ? g.weapons.find(v.type) : nullptr;
+    const int kind = record ? record->weapon_kind : 0;
+    int family = item.family < 0 ? family_by_kind(g, root, kind) : item.family;
+    if (family == kTwoHandedSword && kind == 1) family = kSword;
+
+    std::string name = std::string("Gen_") + quality_word(int((v.flags >> 16) & 0xF)) + element_word(v);
+    if (has_word(family)) name += family == kCannonFamily ? "Kanone" : kWords[family];
+    const bool jewel = item.category == cat::Ring || item.category == cat::Amulet;
+    const uint32_t key = name_with_digit(g, r, name, bonus_digit(Balance(g.balance), v, jewel));
+    return key ? key : key_of(g, std::string("EWT_") + kWords[has_word(item.family) ? item.family : 0]);
 }
 
 }  // namespace sacred::rules

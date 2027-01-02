@@ -87,8 +87,8 @@ SACRED_TEST_DATA(loot_list_bonus_names_the_hero_type) {
         ItemValues all, own;
         all.flags = kAllHeroesMask;
         own.flags = hero_class_bit(kGladiator);
-        roll_magic_bonus(b, r, t, 21, Difficulty::Bronze, all);
-        roll_magic_bonus(b, r, t, 21, Difficulty::Bronze, own);
+        roll_magic_bonus(b, r, {t, 21, Difficulty::Bronze}, all);
+        roll_magic_bonus(b, r, {t, 21, Difficulty::Bronze}, own);
         const std::vector<uint32_t>& list = bonus_list(16);
         if (std::count(list.begin(), list.end(), all.bonus_effect[0]) != 1) ++wrong;
         if (all.bonus_condition[0] != art_hero_type(all.bonus_effect[0]) << 8 || own.bonus_condition[0] != 0) ++wrong;

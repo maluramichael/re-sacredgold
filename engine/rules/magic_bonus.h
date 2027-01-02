@@ -24,7 +24,12 @@ int art_hero_type(uint32_t effect);
 // An item that every class may use names the hero type of an art in the condition of the bonus.
 uint16_t art_condition(const ItemValues& v, uint32_t effect);
 
+struct MagicRoll {
+    const WeaponModTemplate& item_template;
+    int level = 1;
+    Difficulty difficulty = Difficulty::Bronze;
+};
 // Rolls the entries of the template in order; the first that hits fills the first free slot.
-void roll_magic_bonus(const Balance& b, Random& r, const WeaponModTemplate& t, int level, Difficulty d, ItemValues& v);
+void roll_magic_bonus(const Balance& b, Random& r, const MagicRoll& item, ItemValues& v);
 
 }  // namespace sacred::rules

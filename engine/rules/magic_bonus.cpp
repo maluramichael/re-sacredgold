@@ -12,7 +12,7 @@ namespace {
 
 constexpr size_t kLists = 34;
 
-const std::array<std::vector<uint32_t>, kLists> kBonusLists = {{
+const std::array<std::vector<uint32_t>, kLists> bonus_lists = {{
     // 1 to 13: skills, by weapon and class
     {601, 613, 624, 611, 626, 619, 600, 614, 616, 615, 617, 625, 618, 627,
      604, 605, 623, 606, 603, 602, 612, 609, 610, 607, 608, 622, 621, 620},
@@ -101,7 +101,7 @@ constexpr ArtRange kArtRanges[] = {
 
 const std::vector<uint32_t>& bonus_list(uint32_t number) {
     static const std::vector<uint32_t> none;
-    return number >= 1 && number <= kLists ? kBonusLists[number - 1] : none;
+    return number >= 1 && number <= kLists ? bonus_lists[number - 1] : none;
 }
 
 int art_hero_type(uint32_t effect) {
@@ -115,49 +115,63 @@ uint16_t art_condition(const ItemValues& v, uint32_t effect) {
     return uint16_t(art_hero_type(effect) << 8);
 }
 
-void roll_magic_bonus(const Balance& b, Random& r, const WeaponModTemplate& t, int level, Difficulty d, ItemValues& v) {
-    for (const WeaponModBonus& e : t.bonuses) {
+namespace {
+
+// What an entry that hit gives: its effect and the class it is for; no effect leaves the slot empty.
+struct DrawnEffect {
+    const WeaponModBonus* entry = nullptr;
+    uint32_t effect = 0;
+    uint16_t condition = 0;
+};
+
+DrawnEffect draw_effect(Random& r, const WeaponModBonus& e, const ItemValues& v) {
+    const uint16_t condition = uint16_t(e.v[0] >> 16);
+    if (e.v[3] == 0) return {&e, e.v[1], condition};
+    const std::vector<uint32_t>& effects = bonus_list(e.v[3]);
+    if (effects.empty()) return {};  // the file names no such list
+    const uint32_t effect = effects[size_t(r.roll(0, int(effects.size()) - 1))];
+    return {&e, effect, uint16_t(condition | art_condition(v, effect))};
+}
+
+int roll_value(const Balance& b, Random& r, const DrawnEffect& drawn, const MagicRoll& item) {
+    const WeaponModBonus& e = *drawn.entry;
+    const int16_t lo = int16_t(e.v[2] & 0xFFFF), hi = int16_t(e.v[2] >> 16);
+    const uint32_t id = drawn.effect & 0xFFFF;
+    const float fac = difficulty_factor(item.difficulty);
+    float value = float(r.roll(lo, hi)) * fac;
+    if ((drawn.effect >> 16) != 0)
+        value = std::min(value, b.effect_record(id, 0) * fac);
+    else if (b.effect_record(id, 2) < 1.1920929e-7f)
+        value = std::min(value, b.effect_record(id, 3) * fac);
+    else
+        value = float(item.level + 9) * fac * value * 0.01f;
+    // A skill or an art grows by the level alone. The original asks the effect of the entry, which is 0 for a list: a
+    // skill from a list takes the divisor of the arts (0x5D4FE6).
+    const uint32_t entry = e.v[1] & 0xFFFF;
+    if (entry >= 600 && entry <= 798) return std::max(1, (item.level + 9) / (e.v[5] ? int(e.v[5]) : 10));
+    if (entry <= 200) return std::max(1, (item.level + 9) / (e.v[4] ? int(e.v[4]) : 20));
+    return static_cast<int>(std::max(1.0f, value));
+}
+
+}  // namespace
+
+void roll_magic_bonus(const Balance& b, Random& r, const MagicRoll& item, ItemValues& v) {
+    for (const WeaponModBonus& e : item.item_template.bonuses) {
         const int chance = int(e.v[0] & 0xFFFF);
         const int roll = r.roll(0, 99);
-        if (!(chance > roll)) continue;
+        if (chance <= roll) continue;
         // Eight entries of the file name neither an effect nor a list. The original leaves a value without an effect
         // there, which nothing reads; here the slot stays empty.
-        if (e.v[1] == 0 && e.v[3] == 0) return;
-        uint16_t condition = uint16_t(e.v[0] >> 16);
-        uint32_t effect = e.v[1];
-        if (const uint32_t list = e.v[3]; list != 0) {
-            const std::vector<uint32_t>& effects = bonus_list(list);
-            if (effects.empty()) return;  // the file names no such list
-            effect = effects[size_t(r.roll(0, int(effects.size()) - 1))];
-            condition = uint16_t(condition | art_condition(v, effect));
+        const DrawnEffect drawn = draw_effect(r, e, v);
+        if (drawn.effect == 0) return;
+        const int value = roll_value(b, r, drawn, item);
+        for (int s = 0; s < 8; ++s) {
+            if (v.bonus_condition[s] != 0 || v.bonus_effect[s] != 0) continue;
+            v.bonus_condition[s] = drawn.condition;
+            v.bonus_effect[s] = drawn.effect;
+            v.bonus_value[s] = int16_t(value);
+            return;
         }
-        const int16_t lo = int16_t(e.v[2] & 0xFFFF), hi = int16_t(e.v[2] >> 16);
-        const int d1 = e.v[4] ? int(e.v[4]) : 20, d2 = e.v[5] ? int(e.v[5]) : 10;
-        const uint32_t id = effect & 0xFFFF;
-        const bool attr = (effect >> 16) != 0;
-        const float fac = difficulty_factor(d);
-        float value = float(r.roll(lo, hi)) * fac;
-        if (attr)
-            value = std::min(value, b.effect_record(id, 0) * fac);
-        else if (b.effect_record(id, 2) < 1.1920929e-7f)
-            value = std::min(value, b.effect_record(id, 3) * fac);
-        else
-            value = float(level + 9) * fac * value * 0.01f;
-        int iv = static_cast<int>(std::max(1.0f, value));
-        // A skill or an art grows by the level alone. The original asks the effect of the entry, which is 0 for a
-        // list: a skill from a list takes the divisor of the arts (0x5D4FE6).
-        const uint32_t entry = e.v[1] & 0xFFFF;
-        if (entry >= 600 && entry <= 798)
-            iv = std::max(1, (level + 9) / d2);
-        else if (entry <= 200)
-            iv = std::max(1, (level + 9) / d1);
-        for (int s = 0; s < 8; ++s)
-            if (v.bonus_condition[s] == 0 && v.bonus_effect[s] == 0) {
-                v.bonus_condition[s] = condition;
-                v.bonus_effect[s] = effect;
-                v.bonus_value[s] = int16_t(iv);
-                break;
-            }
         return;
     }
 }

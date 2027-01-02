@@ -358,3 +358,15 @@ StatsWindow_DrawKindIcons 0x6A7140 f
 StatsWindow_Draw 0x6A9F20 f
 WorldView_SetPoint 0x624FC0 f
 WorldView_SetOffset 0x6250B0 f
+Item_FreshQuality 0x42BF40 f
+Item_ClassesByTypeName 0x440560 f
+Drop_BossSwitch 0x533E2E l
+Drop_Treasure 0x5516B0 f
+Item_ComposeName 0x5C3130 f
+Item_GrowBonus 0x5D1370 f
+Item_BonusPays 0x5D1660 f
+Item_GiveBonusOfKind 0x5D1750 f
+Item_BonusKind 0x5D2D70 f
+Item_RollQuality 0x5D2E40 f
+Item_RollMagicBonus 0x5D4CE0 f
+Chest_MakeItem 0x5D57C0 f

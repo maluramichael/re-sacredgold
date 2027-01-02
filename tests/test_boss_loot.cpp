@@ -42,11 +42,7 @@ DropContext boss(uint32_t type) {
     return c;
 }
 
-// What one kill changes, from 3 calls and a bonus of 50.
-struct Result {
-    int calls = 3, bonus = 50;
-    std::vector<DropItem> out;
-
+struct Result : BossChange {
     int gold() const {
         return int(std::count_if(out.begin(), out.end(), [](const DropItem& d) { return d.type == kGold; }));
     }
@@ -59,8 +55,10 @@ struct Result {
 };
 
 Result kill(const LootTables& t, Random& r, const DropContext& c) {
-    Result res;
-    roll_boss_loot(t, r, c, res.calls, res.bonus, res.out);
+    Result res;  // from 3 calls and a bonus of 50
+    res.calls = 3;
+    res.bonus = 50;
+    roll_boss_loot(t, r, c, res);
     return res;
 }
 
@@ -69,8 +67,12 @@ int quality_of(const DropItem& d) {
 }
 
 // Bonus, calls, and with a treasure the piles, the share of kills with an item, its level and its quality.
-void expect(const std::string& game_dir, uint32_t type, int bonus, std::set<int> calls, int chance, int jitter) {
-    const LootTables& t = tables(game_dir);
+struct Expected {
+    int bonus = 0;
+    std::set<int> calls;
+    int chance = 0, jitter = 0;
+};
+void expect(const LootTables& t, uint32_t type, const Expected& want) {
     Random r(type);
     std::set<int> seen;
     int wrong = 0, with_item = 0, top_level = 0;
@@ -78,13 +80,13 @@ void expect(const std::string& game_dir, uint32_t type, int bonus, std::set<int>
     for (int i = 0; i < kills; ++i) {
         const Result k = kill(t, r, boss(type));
         seen.insert(k.calls - 3);
-        if (k.bonus != 50 + bonus || k.gold() != (chance ? 8 : 0)) ++wrong;
+        if (k.bonus != 50 + want.bonus || k.gold() != (want.chance ? 8 : 0)) ++wrong;
         const std::vector<DropItem> items = k.items();
-        if (items.size() > (chance ? 2u : 0u)) ++wrong;
+        if (items.size() > (want.chance ? 2u : 0u)) ++wrong;
         with_item += items.empty() ? 0 : 1;
         for (const DropItem& d : items) {
             top_level = std::max(top_level, d.level);
-            if (d.level < 40 || d.level > 40 + jitter) ++wrong;
+            if (d.level < 40 || d.level > 40 + want.jitter) ++wrong;
             // The second round halves the keys to 6 or 7; where a family pays for no further bonus it stays below.
             if (16 - d.quality_key < 6 || quality_of(d) < 4) ++wrong;
         }
@@ -92,51 +94,52 @@ void expect(const std::string& game_dir, uint32_t type, int bonus, std::set<int>
     const std::string name = "type " + std::to_string(type);
     std::printf("     %s: %d of %d kills with an item of the treasure, levels to %d\n", name.c_str(), with_item, kills,
                 top_level);
-    check(wrong == 0 && seen == calls, name + ": bonus, calls, eight piles, level and quality of the treasure");
-    check(chance ? top_level == 40 + jitter && with_item * 1000 > kills * chance * 9 / 10 : with_item == 0,
-          name + ": as many items as the chance gives");
+    check(wrong == 0 && seen == want.calls, name + ": bonus, calls, eight piles, level and quality of the treasure");
+    check(
+        want.chance ? top_level == 40 + want.jitter && with_item * 1000 > kills * want.chance * 9 / 10 : with_item == 0,
+        name + ": as many items as the chance gives");
 }
 
 }  // namespace
 
 SACRED_TEST_DATA(loot_boss_dragon) {
-    expect(game_dir, 52, 60, {2, 3}, 500, 2);
+    expect(tables(game_dir), 52, {60, {2, 3}, 500, 2});
 }
 SACRED_TEST_DATA(loot_boss_god) {
-    expect(game_dir, 144, 60, {2, 3}, 500, 2);
+    expect(tables(game_dir), 144, {60, {2, 3}, 500, 2});
 }
 SACRED_TEST_DATA(loot_boss_crab_queen) {
-    expect(game_dir, 348, 60, {2, 3}, 500, 2);
+    expect(tables(game_dir), 348, {60, {2, 3}, 500, 2});
 }
 SACRED_TEST_DATA(loot_boss_big_demon) {
-    expect(game_dir, 53, 75, {3, 4}, 750, 10);
+    expect(tables(game_dir), 53, {75, {3, 4}, 750, 10});
 }
 SACRED_TEST_DATA(loot_boss_second_big_demon) {
-    expect(game_dir, 94, 60, {3, 4}, 250, 2);
+    expect(tables(game_dir), 94, {60, {3, 4}, 250, 2});
 }
 SACRED_TEST_DATA(loot_boss_ice_dragon) {
-    expect(game_dir, 74, 60, {3, 4}, 500, 2);
+    expect(tables(game_dir), 74, {60, {3, 4}, 500, 2});
 }
 SACRED_TEST_DATA(loot_boss_undead_dragon) {
-    expect(game_dir, 88, 50, {3, 4}, 500, 2);
+    expect(tables(game_dir), 88, {50, {3, 4}, 500, 2});
 }
 SACRED_TEST_DATA(loot_boss_named_dragons) {
-    expect(game_dir, 100, 60, {3, 4}, 500, 2);
-    expect(game_dir, 101, 60, {3, 4}, 500, 2);
-    expect(game_dir, 102, 60, {3, 4}, 500, 2);
-    expect(game_dir, 103, 50, {3, 4}, 500, 2);
+    expect(tables(game_dir), 100, {60, {3, 4}, 500, 2});
+    expect(tables(game_dir), 101, {60, {3, 4}, 500, 2});
+    expect(tables(game_dir), 102, {60, {3, 4}, 500, 2});
+    expect(tables(game_dir), 103, {50, {3, 4}, 500, 2});
 }
 SACRED_TEST_DATA(loot_boss_demon_princes) {
-    for (const uint32_t type : {185u, 250u, 251u, 252u}) expect(game_dir, type, 60, {2, 3}, 1000, 2);
+    for (const uint32_t type : {185u, 250u, 251u, 252u}) expect(tables(game_dir), type, {60, {2, 3}, 1000, 2});
 }
 SACRED_TEST_DATA(loot_boss_giant_spider) {
-    expect(game_dir, 55, 35, {0}, 0, 0);
+    expect(tables(game_dir), 55, {35, {0}, 0, 0});
 }
 SACRED_TEST_DATA(loot_boss_queens) {
-    expect(game_dir, 336, 50, {2, 3}, 0, 0);
-    expect(game_dir, 338, 50, {2, 3}, 0, 0);
-    expect(game_dir, 247, 25, {1, 2}, 0, 0);
-    expect(game_dir, 354, 25, {1, 2}, 0, 0);
+    expect(tables(game_dir), 336, {50, {2, 3}, 0, 0});
+    expect(tables(game_dir), 338, {50, {2, 3}, 0, 0});
+    expect(tables(game_dir), 247, {25, {1, 2}, 0, 0});
+    expect(tables(game_dir), 354, {25, {1, 2}, 0, 0});
 }
 
 SACRED_TEST_DATA(loot_boss_medusa_and_giant) {

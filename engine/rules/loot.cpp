@@ -397,17 +397,17 @@ MadeItem make_item(const LootTables& tables, Random& r, uint32_t type, int level
         }
     }
     v.flags |= 0x10000000u | (uint32_t(0x11 + int(d)) << 24);
-    roll_magic_bonus(b, r, *tm, item_level, d, v);
+    roll_magic_bonus(b, r, {*tm, item_level, d}, v);
     // Without a class an item is for all. The original asks the name of the type before (0x440560). Of the game's types
     // without a class in their record it names one only for the gladiator's gauntlets, and those it passes over.
     if (!(v.flags & kAllHeroesMask)) v.flags |= kAllHeroesMask;
-    roll_quality(b, r, {category, rec ? int(rec->weapon_kind) : 0, d, merchant}, key, v);
+    roll_quality(b, r, {category, rec ? int(rec->weapon_kind) : 0, key, d, merchant}, v);
     // Stufe und verlangte Stufe aus den Werten (0x5D3AB0), Preis.
     const int est = estimate_item_level(v, int(tm->words[6]));
     v.level = uint8_t(est);
     v.required_level = uint8_t(required_level_for(est));
     v.price = item_worth(b, v, category, d);
-    out.name_key = made_item_name(g, b, r, category, int(tm->words[38]), v);
+    out.name_key = made_item_name(g, r, {category, int(tm->words[38]), v});
     out.made = true;
     out.make_level = item_level;
     out.values = v;
@@ -616,7 +616,11 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
     if (c.boss) {
         bonus += b.i(bal::ITBonusBoss);
         if (!too_weak) n += r.roll(1, b.i(bal::ITThrowCountBonusBoss));
-        roll_boss_loot(t, r, c, n, bonus, out);
+        BossChange boss{n, bonus, {}};
+        roll_boss_loot(t, r, c, boss);
+        n = boss.calls;
+        bonus = boss.bonus;
+        out = std::move(boss.out);
     }
     if (c.player_kill) {
         bonus = static_cast<int>(float(bonus) + 0.5f * survival_curve(c.fight_minutes));

@@ -300,6 +300,20 @@ bool Interaction::item_record(const Record& r, const CallContext& ctx) {
     }
 }
 
+namespace {
+
+constexpr int kItemWorth[6] = {50, 100, 80, 200, 500, 800};
+constexpr float kItemFactor[5] = {1.0f, 1.4f, 1.9f, 2.9f, 4.2f};
+
+// The key of a reward is rolled like that of a drop, by the step and the difficulty, at most 14 (0x4AD46E..0x4AD5CB).
+int reward_key(const rules::LootTables& t, rules::Random& r, int step, int difficulty) {
+    const float worth = float(kItemWorth[step]);
+    const int bonus = int(worth * kItemFactor[difficulty] * 0.1f);
+    return rules::maker_key(rules::roll_quality_key(t.balance(), r, bonus, worth * 0.0025f), 14);
+}
+
+}  // namespace
+
 bool Interaction::reward(int flags, int value, int step) {
     static const int kGold[6] = {5, 8, 12, 20, 4, 25};
     static const int kExperience[6] = {10, 8, 12, 8, 4, 15};
@@ -346,14 +360,8 @@ bool Interaction::reward(int flags, int value, int step) {
     }
     // Stufe: zwischen Heldenstufe und 1,05 mal, höchstens die niedrigste Stufe des Sektors (sonst 1).
     const int made = std::min(rnd.roll(level, std::max(level, level * 105 / 100)), std::max(1, lowest));
-    // The key is rolled like that of a drop, by the step and the difficulty, at most 14 (0x4AD46E..0x4AD5CB).
-    static const int kItem[6] = {50, 100, 80, 200, 500, 800};
-    static const float kItemFactor[5] = {1.0f, 1.4f, 1.9f, 2.9f, 4.2f};
-    const float worth = float(kItem[step]);
-    const int bonus = int(worth * kItemFactor[difficulty] * 0.1f);
-    const int key = rules::roll_quality_key(loot().balance(), rnd, bonus, worth * 0.0025f);
-    const LootItem item =
-        make_loot_item(loot(), rnd, type, made, rules::Difficulty(difficulty), rules::maker_key(key, 14));
+    const LootItem item = make_loot_item(loot(), rnd, type, made, rules::Difficulty(difficulty),
+                                         reward_key(loot(), rnd, step, difficulty));
     // 40 Einheiten vor dem Helden, liegend (0x450680).
     const double l = std::hypot(h.dir_x, h.dir_y);
     double px = h.x + (l > 1e-6 ? h.dir_x / l : 1.0) * kRewardAhead;

@@ -19,6 +19,7 @@ namespace sacred::rules {
 struct QualityItem {
     int category = 0;
     int weapon_kind = 0;
+    int key = 0;  // the quality asked for, 0 to 15: see wanted_quality
     Difficulty difficulty = Difficulty::Bronze;
     bool merchant = false;
 };
@@ -43,6 +44,6 @@ BonusKind bonus_kind(uint32_t effect);
 
 // v holds the values of the item up to its magic bonus, its own level and its classes. Writes sockets, bonuses and the
 // quality (bits 16 to 19 of the flags). Key 0 leaves the magic bonus alone, and a ring or an amulet none.
-void roll_quality(const Balance& b, Random& r, const QualityItem& item, int key, ItemValues& v);
+void roll_quality(const Balance& b, Random& r, const QualityItem& item, ItemValues& v);
 
 }  // namespace sacred::rules

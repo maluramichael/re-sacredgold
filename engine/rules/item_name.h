@@ -3,7 +3,6 @@
 // global.res. docs/module-rules.md "The name of a made item".
 #include <cstdint>
 
-#include "rules/balance.h"
 #include "rules/random.h"
 
 namespace sacred {
@@ -13,8 +12,12 @@ struct ItemValues;
 
 namespace sacred::rules {
 
-// The key with bit 31 set, as the items carry it; 0 leaves the item the name of its type. family is word 38 of its
-// template, -1 where it has none, v the finished values with their quality.
-uint32_t made_item_name(const GameData& g, const Balance& b, Random& r, int category, int family, const ItemValues& v);
+struct NamedItem {
+    int category = 0;
+    int family = 0;            // word 38 of its template, -1 where that has none
+    const ItemValues& values;  // finished, with the quality
+};
+// The key with bit 31 set, as the items carry it; 0 leaves the item the name of its type.
+uint32_t made_item_name(const GameData& g, Random& r, const NamedItem& item);
 
 }  // namespace sacred::rules

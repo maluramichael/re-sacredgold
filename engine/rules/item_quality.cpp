@@ -13,6 +13,7 @@ namespace sacred::rules {
 namespace {
 
 constexpr int kSlots = 8;
+constexpr uint32_t kRareSlot = 0x10E4;   // Balance.bin, f32[3] for a bronze, silver and gold socket: 0.1 each
 constexpr uint32_t kFillerEffect = 820;  // what an item without a magic bonus gets into its first slot
 constexpr int kMostQuality = 14;         // 15 is for uniques
 constexpr float kSmallestStep = 0.01f;   // 0x890C08
@@ -38,7 +39,7 @@ public:
             if (l.key == family()) family_rows_ = &l.rows;
     }
 
-    void run(int key);
+    void run();
 
 private:
     struct Share {
@@ -73,7 +74,7 @@ private:
 
     bool give(BonusKind kind, int slot, int steps);
     bool take(int slot, uint32_t effect, int steps);
-    bool give_element(int slot, int steps, bool multiplier);
+    bool give_element(BonusKind kind, int slot, int steps);
     bool give_art(int slot, int steps);
     bool give_skill(int slot, int steps);
     bool give_special(int slot, int steps);
@@ -182,7 +183,8 @@ uint32_t QualityPass::draw_out(std::vector<uint32_t>& from) {
 }
 
 // Damage or its multiplier, of a kind the item has: every kind is tried, the last that pays stays.
-bool QualityPass::give_element(int slot, int steps, bool multiplier) {
+bool QualityPass::give_element(BonusKind kind, int slot, int steps) {
+    const bool multiplier = kind == BonusKind::Multiplier;
     std::vector<uint32_t> effects;
     bool resists = false;
     for (int k = 0; k < kDamageKinds; ++k) {
@@ -217,7 +219,7 @@ uint32_t QualityPass::regeneration() {
 uint32_t QualityPass::attribute() {
     const uint32_t e = 815u + uint32_t(r_.below(6));
     const bool fighter = (v_.flags & (kFightingClasses | kDwarfBit)) != 0 && !for_all_classes();
-    if (!(e == 819 && fighter) && family() != 6) return e;
+    if ((e != 819 || !fighter) && family() != 6) return e;
     return r_.below(5) < 4 ? 815u + uint32_t(r_.below(4)) : 820u;
 }
 
@@ -301,9 +303,8 @@ bool QualityPass::give(BonusKind kind, int slot, int steps) {
     v_.bonus_condition[slot] = 0;
     switch (kind) {
         case BonusKind::Damage:
-            return give_element(slot, steps, false);
         case BonusKind::Multiplier:
-            return give_element(slot, steps, true);
+            return give_element(kind, slot, steps);
         case BonusKind::AttackDefense:
             return take(slot, 809u + uint32_t(r_.below(2)), steps);
         case BonusKind::Speed:
@@ -331,7 +332,7 @@ float QualityPass::sockets() {
     float cost = 1.0f;
     for (size_t i = 0; i < kinds.size() && i < kSlots; ++i) {
         v_.sockets[i] = uint8_t(kinds[i]);
-        cost += b_.f(bal::RareSlot, kinds[i] - 1);
+        cost += b_.f(kRareSlot, kinds[i] - 1);
     }
     return cost;
 }
@@ -420,11 +421,11 @@ void QualityPass::spend_rest(int rest, float cost, int multiplier_slot, BonusKin
     if (effect(slot)) quality_ += float(grow(slot, steps));
 }
 
-void QualityPass::run(int key) {
+void QualityPass::run() {
     quality_ = float(wanted_quality(b_, fresh_quality()));
     const float cost = sockets();
     quality_ *= cost;
-    const int wanted = wanted_quality(b_, key);
+    const int wanted = wanted_quality(b_, item_.key);
     if (wanted == 0) {
         clear_bonuses(jewel() ? 0 : 1);
     } else if (float(wanted) > quality_) {
@@ -472,9 +473,9 @@ BonusKind bonus_kind(uint32_t effect) {
     return BonusKind::Damage;
 }
 
-void roll_quality(const Balance& b, Random& r, const QualityItem& item, int key, ItemValues& v) {
+void roll_quality(const Balance& b, Random& r, const QualityItem& item, ItemValues& v) {
     if (item.category == cat::Book) return;
-    QualityPass(b, r, item, v).run(key);
+    QualityPass(b, r, item, v).run();
 }
 
 }  // namespace sacred::rules

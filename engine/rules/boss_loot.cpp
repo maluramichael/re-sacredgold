@@ -11,39 +11,55 @@ namespace sacred::rules {
 
 namespace {
 
+// Balance.bin, i32: the bonus of each kind of boss.
+constexpr uint32_t kBonusBigDemon = 0x1224, kBonusDragon = 0x1228, kBonusIce = 0x122C, kBonusUndead = 0x1230;
+constexpr uint32_t kBonusIce03 = 0x1234, kBonusLoromir = 0x1238, kBonusSirithcam = 0x123C, kBonusSwamp02 = 0x1240;
+constexpr uint32_t kBonusMedusa = 0x1244, kBonusGiantSpider = 0x124C;
+constexpr uint32_t kBonusUnnamed = 0x1248;  // without a name in the original
 constexpr int kGoldPiles = 8;
 constexpr uint32_t kGoldPile = 5133;
 constexpr int kFirstHeroSet = 33, kLastHeroSet = 38;  // named in the place of a hero's own unique
 
+// Eight piles of gold and up to two items with a key from lo to hi, made up to jitter levels above the creature. The
+// chance (per mille) halves after an item and doubles without one, the keys halve for the second round.
+struct Treasure {
+    int chance = 0, lo = 0, hi = 0, jitter = 0;
+};
+
+struct TypeChoice {
+    int category = 0, quality = 0;
+    bool own_class = false, skip_record_levels = false;
+};
+
 // A boss that raises the bonus, gives more calls and leaves a treasure. A chance of 0 stands for no treasure.
 struct BossRow {
-    uint32_t type;
-    uint32_t bonus;
-    int more_lo, more_hi;
+    uint32_t type = 0;
+    uint32_t bonus = 0;
+    int more_lo = 0, more_hi = 0;
     Treasure treasure;
 };
 constexpr BossRow kBosses[] = {
-    {52, bal::ITBonusDragon, 2, 3, {500, 12, 14, 2}},
-    {53, bal::ITBonusBigDemon, 3, 4, {750, 12, 14, 10}},
-    {55, bal::ITBonusGiantSpider, 0, 0, {}},
-    {74, bal::ITBonusIce, 3, 4, {500, 12, 14, 2}},
-    {88, bal::ITBonusUndead, 3, 4, {500, 12, 14, 2}},
-    {94, bal::ITBonusDragon, 3, 4, {250, 12, 14, 2}},
-    {100, bal::ITBonusIce03, 3, 4, {500, 12, 14, 2}},
-    {101, bal::ITBonusLoromir, 3, 4, {500, 12, 14, 2}},
-    {102, bal::ITBonusSirithcam, 3, 4, {500, 12, 14, 2}},
-    {103, bal::ITBonusSwamp02, 3, 4, {500, 12, 14, 2}},
-    {136, bal::ITBonusMedusa, 0, 0, {}},
-    {144, bal::ITBonusDragon, 2, 3, {500, 12, 14, 2}},
-    {185, bal::ITBonusDragon, 2, 3, {1000, 12, 14, 2}},
-    {247, bal::ITBonusUnnamed, 1, 2, {}},
-    {250, bal::ITBonusDragon, 2, 3, {1000, 12, 14, 2}},
-    {251, bal::ITBonusDragon, 2, 3, {1000, 12, 14, 2}},
-    {252, bal::ITBonusDragon, 2, 3, {1000, 12, 14, 2}},
-    {336, bal::ITBonusMedusa, 2, 3, {}},
-    {338, bal::ITBonusMedusa, 2, 3, {}},
-    {348, bal::ITBonusDragon, 2, 3, {500, 12, 14, 2}},
-    {354, bal::ITBonusUnnamed, 1, 2, {}},
+    {52, kBonusDragon, 2, 3, {500, 12, 14, 2}},
+    {53, kBonusBigDemon, 3, 4, {750, 12, 14, 10}},
+    {55, kBonusGiantSpider, 0, 0, {}},
+    {74, kBonusIce, 3, 4, {500, 12, 14, 2}},
+    {88, kBonusUndead, 3, 4, {500, 12, 14, 2}},
+    {94, kBonusDragon, 3, 4, {250, 12, 14, 2}},
+    {100, kBonusIce03, 3, 4, {500, 12, 14, 2}},
+    {101, kBonusLoromir, 3, 4, {500, 12, 14, 2}},
+    {102, kBonusSirithcam, 3, 4, {500, 12, 14, 2}},
+    {103, kBonusSwamp02, 3, 4, {500, 12, 14, 2}},
+    {136, kBonusMedusa, 0, 0, {}},
+    {144, kBonusDragon, 2, 3, {500, 12, 14, 2}},
+    {185, kBonusDragon, 2, 3, {1000, 12, 14, 2}},
+    {247, kBonusUnnamed, 1, 2, {}},
+    {250, kBonusDragon, 2, 3, {1000, 12, 14, 2}},
+    {251, kBonusDragon, 2, 3, {1000, 12, 14, 2}},
+    {252, kBonusDragon, 2, 3, {1000, 12, 14, 2}},
+    {336, kBonusMedusa, 2, 3, {}},
+    {338, kBonusMedusa, 2, 3, {}},
+    {348, kBonusDragon, 2, 3, {500, 12, 14, 2}},
+    {354, kBonusUnnamed, 1, 2, {}},
 };
 
 // The unique each hero type gets where a set of 33 to 38 is drawn.
@@ -57,7 +73,7 @@ public:
     BossLoot(const LootTables& t, Random& r, const DropContext& c, std::vector<DropItem>& out)
         : t_(t), r_(r), c_(c), out_(out) {}
 
-    void treasure(Treasure treasure);
+    void treasure(Treasure left);
     void doll();
     void set_piece();
     void treasures();
@@ -66,7 +82,7 @@ private:
     void leave(uint32_t type) {
         if (type) out_.push_back(forced_item(t_, type, c_.creature_level, c_.difficulty));
     }
-    uint32_t choose(int category, int quality, bool own_class, bool skip_record_levels);
+    uint32_t choose(const TypeChoice& wanted);
 
     const LootTables& t_;
     Random& r_;
@@ -74,12 +90,13 @@ private:
     std::vector<DropItem>& out_;
 };
 
-uint32_t BossLoot::choose(int category, int quality, bool own_class, bool skip_record_levels) {
+uint32_t BossLoot::choose(const TypeChoice& wanted) {
     RequirementInput who;
     who.hero_class = c_.hero_class;
     who.level = c_.hero_level;
     who.skills = c_.hero_skills;
-    return pick_type(t_, r_, category, c_.creature_level, quality, c_.hero_class, own_class, skip_record_levels, &who);
+    return pick_type(t_, r_, wanted.category, c_.creature_level, wanted.quality, c_.hero_class, wanted.own_class,
+                     wanted.skip_record_levels, &who);
 }
 
 void BossLoot::treasure(Treasure left) {
@@ -97,7 +114,7 @@ void BossLoot::treasure(Treasure left) {
             const bool skip_record_levels = r_.below(3) != 0;
             const bool own_class = r_.below(2) == 0;
             const int category = categories[r_.below(int(std::size(categories)))];
-            if (const uint32_t type = choose(category, left.hi, own_class, skip_record_levels)) {
+            if (const uint32_t type = choose({category, left.hi, own_class, skip_record_levels})) {
                 roll_unread_argument(r_);
                 DropItem d;
                 d.type = type;
@@ -142,20 +159,19 @@ void BossLoot::treasures() {
     static const int categories[] = {5, 5, 5, 5, 5, 5, 5, 6, 13, 17, 18, 19, 21, 22, 23, 24, 25, 8, 8, 8, 20, 20};
     const bool own_class = r_.roll(0, 1) == 0;
     const int category = categories[r_.roll(0, int(std::size(categories)) - 1)];
-    const std::vector<uint32_t> uniques = uniques_like(t_, choose(category, 15, own_class, false), c_.hero_level);
+    const std::vector<uint32_t> uniques = uniques_like(t_, choose({category, 15, own_class}), c_.hero_level);
     if (!uniques.empty()) leave(uniques[size_t(r_.roll(0, int(uniques.size()) - 1))]);
 }
 
 }  // namespace
 
-void roll_boss_loot(const LootTables& t, Random& r, const DropContext& c, int& calls, int& bonus,
-                    std::vector<DropItem>& out) {
+void roll_boss_loot(const LootTables& t, Random& r, const DropContext& c, BossChange& change) {
     const Balance b = t.balance();
-    BossLoot loot(t, r, c, out);
+    BossLoot loot(t, r, c, change.out);
     for (const BossRow& row : kBosses) {
         if (row.type != c.creature_type) continue;
-        bonus += b.i(row.bonus);
-        calls += r.roll(row.more_lo, row.more_hi);
+        change.bonus += b.i(row.bonus);
+        change.calls += r.roll(row.more_lo, row.more_hi);
         if (row.treasure.chance > 0) loot.treasure(row.treasure);
     }
     switch (c.creature_type) {
@@ -164,25 +180,20 @@ void roll_boss_loot(const LootTables& t, Random& r, const DropContext& c, int& c
             loot.doll();
             break;
         case 145:  // as if it were no boss
-            calls = b.i(bal::WurfAnzahl);
-            bonus -= b.i(bal::ITBonusBoss);
+            change.calls = b.i(bal::WurfAnzahl);
+            change.bonus -= b.i(bal::ITBonusBoss);
             break;
         case 182:
-            calls = 0;
+            change.calls = 0;
             loot.set_piece();
             break;
         case 183:
-            calls = 0;
+            change.calls = 0;
             loot.treasures();
             break;
         default:
             break;
     }
-}
-
-void roll_treasure(const LootTables& t, Random& r, const DropContext& c, Treasure treasure,
-                   std::vector<DropItem>& out) {
-    BossLoot(t, r, c, out).treasure(treasure);
 }
 
 }  // namespace sacred::rules

@@ -50,7 +50,7 @@ bool empty_bonus(const ItemValues& v) {
 }
 
 // A type with a template for each of the big families: sword, armour, helmet, shield, ring, amulet.
-const std::array<int, 6> kCategories = {cat::Weapon, cat::Armour, cat::Helmet, cat::Shield, cat::Ring, cat::Amulet};
+constexpr std::array<int, 6> kCategories = {cat::Weapon, cat::Armour, cat::Helmet, cat::Shield, cat::Ring, cat::Amulet};
 
 uint32_t any_type(const LootTables& lt, Random& r, int category) {
     const auto& c = lt.candidates(category);
@@ -127,6 +127,17 @@ SACRED_TEST_DATA(loot_drops_have_no_empty_bonus) {
     check(good > 100 && good < made && named > made / 2, "good and plain drops, most with a name of their own");
 }
 
+// Is it the name of a dagger of this band, whatever its element and its digit?
+static bool dagger_name(const GameData& g, const std::string& name, int band) {
+    static const char* const bands[4] = {"st_", "kl_", "mi_", "gr_"};
+    if (name == g.texts.text_by_name("EWT_Dolch")) return true;
+    for (const char* element : {"ph_", "fe_", "ma_", "gi_"})
+        for (const char* digit : {"", "1", "2", "3", "4", "5"})
+            if (name == g.texts.text_by_name(std::string("Gen_") + bands[band] + element + "Dolch" + digit))
+                return true;
+    return false;
+}
+
 SACRED_TEST_DATA(loot_name_and_colour_follow_the_quality) {
     const GameData& g = data(game_dir);
     const LootTables lt(g);
@@ -139,15 +150,9 @@ SACRED_TEST_DATA(loot_name_and_colour_follow_the_quality) {
         const uint32_t colour = hud::item_name_color(carried(m, cat::Weapon), false);
         if (colour != (q >= 12 ? 0xfff0e040u : q >= 5 ? 0xffa0a0ffu : 0xffefefefu)) ++wrong_colour;
         const std::string name = hud::item_name(g, carried(m, cat::Weapon));
-        static const char* const bands[4] = {"st_", "kl_", "mi_", "gr_"};
         const int band = q < 5 ? 0 : q < 9 ? 1 : q < 13 ? 2 : 3;
         names[band].insert(name);
-        bool known = name == g.texts.text_by_name("EWT_Dolch");
-        for (const char* element : {"ph_", "fe_", "ma_", "gi_"})
-            for (const char* digit : {"", "1", "2", "3", "4", "5"})
-                known = known ||
-                        name == g.texts.text_by_name(std::string("Gen_") + bands[band] + element + "Dolch" + digit);
-        if (!known) ++wrong_name;
+        if (!dagger_name(g, name, band)) ++wrong_name;
         named += m.name_key ? 1 : 0;
     }
     std::printf("     daggers: %zu, %zu, %zu and %zu names by quality, e.g. \"%s\" and \"%s\"\n", names[0].size(),

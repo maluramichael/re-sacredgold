@@ -7,16 +7,12 @@
 
 namespace sacred::rules {
 
-// Changes the number of calls and the bonus of the general loot that follows and puts the items of its own into out.
-// Only for a creature with the mark of a boss, after the rolls for champions and bosses.
-void roll_boss_loot(const LootTables& t, Random& r, const DropContext& c, int& calls, int& bonus,
-                    std::vector<DropItem>& out);
-
-// A treasure: eight piles of gold and up to two items with a key from lo to hi, made up to jitter levels above the
-// creature. The chance (per mille) halves after an item and doubles without one, the keys halve for the second.
-struct Treasure {
-    int chance = 0, lo = 0, hi = 0, jitter = 0;
+// The number of calls and the bonus of the general loot that follows, and the boss's own items.
+struct BossChange {
+    int calls = 0, bonus = 0;
+    std::vector<DropItem> out;
 };
-void roll_treasure(const LootTables& t, Random& r, const DropContext& c, Treasure treasure, std::vector<DropItem>& out);
+// Only for a creature with the mark of a boss, after the rolls for champions and bosses.
+void roll_boss_loot(const LootTables& t, Random& r, const DropContext& c, BossChange& change);
 
 }  // namespace sacred::rules

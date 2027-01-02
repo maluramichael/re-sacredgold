@@ -64,7 +64,6 @@ constexpr uint32_t ObereEXPAnteil = 0x9A4, UnterExpAnteil = 0x9A8, ObereEXPVoll 
 constexpr uint32_t StartLevMulti = 0x9B4;  // i32[6], direkt nach Index
 constexpr uint32_t RareGegen = 0x9D0, RareHeroReiter = 0x9D4, RareDurch = 0x9D8;
 constexpr uint32_t EffectRecords = 0x9DC;  // 74 x f32[6]
-constexpr uint32_t RareSlot = 0x10E4;      // f32[3] bronze, silver, gold socket: 0.1 each
 constexpr uint32_t Multipfeil = 0x10F0, Teambonus = 0x1118, MinLevelFactor = 0x111C;
 constexpr uint32_t RuneInventoryFactor = 0x11A4, RunesPerBoss = 0x11A8, RuneChanceFactorMax = 0x11AC;
 constexpr uint32_t SlotFeasibility = 0x11B0, SlotFeasibility2 = 0x11B4;
@@ -76,10 +75,6 @@ constexpr uint32_t HealingPotion = 0x11F0;  // i32[3]: 120, 200, 300
 constexpr uint32_t PotionDiv = 0x11FC;      // i32, Sechserzeile? (Bronze 1, Niob 5)
 constexpr uint32_t SpellFakBoss = 0x1210, SpellFakChamp = 0x1214;
 constexpr uint32_t LongivityFactor = 0x121C, LongivityCombatFactor = 0x1220;
-constexpr uint32_t ITBonusBigDemon = 0x1224, ITBonusDragon = 0x1228, ITBonusIce = 0x122C, ITBonusUndead = 0x1230;
-constexpr uint32_t ITBonusIce03 = 0x1234, ITBonusLoromir = 0x1238, ITBonusSirithcam = 0x123C;
-constexpr uint32_t ITBonusSwamp02 = 0x1240, ITBonusMedusa = 0x1244, ITBonusGiantSpider = 0x124C;
-constexpr uint32_t ITBonusUnnamed = 0x1248;  // without a name in the original
 constexpr uint32_t ITThrowCountBonusChamp = 0x1250, ITThrowCountBonusBoss = 0x1254;
 constexpr uint32_t ITBonusBoss = 0x1258, ITBonusChamp = 0x125C, SlotProbBonusMerchant = 0x1260;
 constexpr uint32_t TollwutFactor = 0x1268, MPThrowfactor = 0x126C, SchreckenBase = 0x1278;
