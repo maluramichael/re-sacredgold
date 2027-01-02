@@ -58,17 +58,11 @@ void Combat::finish_splits() {
         other.x = other.home_x = part.x;
         other.y = other.home_y = part.y;
         other.floor = other.home_floor = part.floor;
-        const auto* rec = data().creatures.find(uint32_t(part.type));
-        if (!rec) continue;
-        CreatureFight twin;
-        twin.id = s_.population().add_creature(other).id;
-        twin.level = part.level;
-        twin.hostile = twin.attackable = twin.split = true;
-        make_creature_block(other, *rec, twin);
-        twin.health = part.health;
-        constexpr bool kArmed = false;
-        twin.size = type_size(part.type, kArmed);
-        fights_.emplace(twin.id, twin);
+        const Creature& body = s_.population().add_creature(other);
+        constexpr bool kChampion = false;
+        CreatureFight* twin = enlist(body, part.level, kChampion);
+        twin->health = part.health;
+        twin->split = true;
     }
     splits_.clear();
 }
