@@ -713,7 +713,8 @@ SACRED_TEST_DATA(combat_walk_cuts_the_stroke) {
     Fixture f(game_dir, 5);
     f.clear_around(1500);
     game::Combat& cb = f.combat();
-    const uint32_t wolf = f.spawn(512, true, 3);
+    constexpr bool kHostile = true;
+    const uint32_t wolf = f.spawn(512, kHostile, 3);
     game::CreatureFight* wf = cb.ensure(wolf);
     check(wf != nullptr, "a wolf beside the hero");
     if (!wf) return;

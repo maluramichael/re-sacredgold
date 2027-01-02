@@ -135,7 +135,7 @@ void WorldControl::hold(const WorldTargets& on, const WorldPointer& at, double d
 }
 
 // Held on a foe the attack stays with it when the pointer slides onto the ground (seen in the original: it strikes on).
-bool WorldControl::stays_on_foe(const WorldTargets& on, const WorldPointer& at) const {
+bool WorldControl::stays_on_foe(const WorldTargets& on, const WorldPointer& at) {
     if (at.on_the_spot || !on.session.has_combat() || !on.session.combat().hero().target) return false;
     return !on.combat_view.pick(on.session, on.hits, on.view, float(at.x), float(at.y));
 }

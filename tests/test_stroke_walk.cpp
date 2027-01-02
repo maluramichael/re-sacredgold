@@ -17,7 +17,7 @@ SACRED_TEST_DATA(app_click_on_ground_in_a_stroke) {
     }
     // A goblin beside the new Seraphim, at 612,305 on the 1024x768 picture. First the button stays down on it and the
     // pointer slides onto the ground, then a single click on it and one on the ground in that stroke.
-    const char* kScript =
+    constexpr const char* kScript =
         "await movie; +700:skip; await game; +1500:key enter; +900:key enter; +900:key enter; +900:key enter; "
         "+1000:spawn 76 3239 2527 1; +2000:press 612 305; +200:move 200 520; +900:release; "
         "+1500:press 612 305; +50:release; +350:click 200 520; +1000:quit";
