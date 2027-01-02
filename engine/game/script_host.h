@@ -8,9 +8,8 @@
 // für die 3 x 3 Sektoren um den Sektor des Helden aus und entfernt beim Verlassen die Objekte der Enter-
 // Funktionen und Füllungen (OpenSacred docs/re/spawning.md "The sectors' functions", dort am Code gelesen). Die
 // Regionsfunktionen Region<n>Init, ...Enter und ...Exit gehören dazu (region_runner.cpp).
-// Abweichungen (eigene Festlegung): die Funktionen laufen erst, wenn der Sektor geladen ist (kein Laden im
-// Vordergrund); behaltene Füllkreaturen ("kept creatures", Respawn-Sperre) gibt es nicht, jedes Betreten
-// füllt neu.
+// Abweichung (eigene Festlegung): die Funktionen laufen erst, wenn der Sektor geladen ist (kein Laden im
+// Vordergrund). Die lebenden Füllkreaturen eines verlassenen Sektors kommen wieder (kept_creatures.h).
 #include <algorithm>
 #include <cstdint>
 #include <functional>
@@ -37,6 +36,7 @@ class Terrain;
 class SectorStore;
 class Combat;
 class Horses;
+class KeptCreatures;
 
 // Werte von SpawnValues (Typ 100) je Sektor: Dichte in Prozent, niedrigste und höchste Stufe
 // (docs/re/spawning.md "The sector's level").
@@ -126,6 +126,8 @@ public:
     void set_combat(Combat* combat);
     // Pferde (game/horses.h): CreateNPC und SetNPCState melden ihre Marken 90, 1F und 63 dorthin.
     void set_horses(Horses* h) { horses_ = h; }
+    // Decides whether a fill makes anything; without it every fill does.
+    void set_kept(KeptCreatures* kept) { kept_ = kept; }
     // Ereignisbus der Sitzung (events/events.h): meldet erledigte Quests.
     void set_events(events::Bus* b) { events_ = b; }
     // Spielzeit der Sitzung in Sekunden, für den Moment der Zeitgeber.
@@ -271,6 +273,7 @@ private:
     void morph(Creature& c, int32_t type);
     bool act_obj(const std::string& object, bool open);
     void fill_sector(const script::Record& r);
+    bool may_fill(int sx, int sy);
     // SetNPCState (3) für die genannte Kreatur, SetGroupState (73) für jedes lebende Mitglied der Gruppe.
     void set_npc_state(const script::Record& r);
     void set_group_state(const script::Record& r);
@@ -306,6 +309,7 @@ private:
     ScriptHooks* hooks_ = nullptr;
     Combat* combat_ = nullptr;
     Horses* horses_ = nullptr;
+    KeptCreatures* kept_ = nullptr;
     events::Bus* events_ = nullptr;
     std::vector<FightOrder> orders_;
     Origin origin_ = Origin::Start;
@@ -363,6 +367,12 @@ class SectorRunner {
 public:
     SectorRunner(script::Interpreter& it, const script::ScriptTree& tree, GameScriptHost& host, Population& pop,
                  SectorStore& store);
+    // Keeps the creatures of the fills while the hero is away; without it they are gone when he leaves.
+    void set_kept(KeptCreatures* kept, Combat* combat, ActorTypes* types) {
+        kept_ = kept;
+        combat_ = combat;
+        types_ = types;
+    }
 
     // Sektor des Helden: die 3 x 3 darum gelten als betreten, Sektoren, die herausfallen, als verlassen.
     void set_center(int sx, int sy);
@@ -406,6 +416,9 @@ private:
     Population& pop_;
     SectorStore& store_;
     void apply_centers();
+    KeptCreatures* kept_ = nullptr;
+    Combat* combat_ = nullptr;
+    ActorTypes* types_ = nullptr;
     int cx_ = -1000, cy_ = -1000;
     std::vector<std::pair<int, int>> extra_;  // Mehrspieler: Sektoren der anderen Helden
     std::set<int> active_;                    // y * 100 + x

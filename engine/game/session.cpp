@@ -126,6 +126,9 @@ bool GameSession::load_step() {
             host_->set_hero_home(&combat_->home());
             host_->set_combat(combat_.get());
             runner_ = std::make_unique<SectorRunner>(*interp_, *tree_, *host_, pop_, store_);
+            kept_.set_heals(cfg_.survivors_heal);
+            host_->set_kept(&kept_);
+            runner_->set_kept(&kept_, combat_.get(), types_.get());
             runner_->set_events(&events_);
             if (cfg_.sector_functions) {
                 runner_->set_center(start_.x >> 6, start_.y >> 6);

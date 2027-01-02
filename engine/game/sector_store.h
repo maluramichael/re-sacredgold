@@ -60,6 +60,11 @@ public:
 
     const SectorArchive& archive() const { return arch_.sectors; }
     bool exists(int sx, int sy) const { return arch_.sectors.find(sx, sy) != nullptr; }
+    // Area of the sector (keyx +0x2C0), 0 without one (0x622D50).
+    int area(int sx, int sy) const {
+        const SectorKey* key = arch_.sectors.find(sx, sy);
+        return key ? key->area : 0;
+    }
 
     // Sektor (sx, sy); fehlt er, wird er sofort geladen (zählt als sync_load). nullptr ohne Sektor.
     const SectorData* get(int sx, int sy);

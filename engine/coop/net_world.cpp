@@ -303,6 +303,7 @@ void HostWorld::prune(double now) {
 }
 
 HostWorld::HostWorld(net::NetHost& host, game::GameSession& s) : host_(host), s_(s) {
+    s_.kept().set_network(true);
     game::Combat& cb = s_.combat();
     cb.set_hero_hit_hook([this](uint8_t player, const game::Combat::HeroHit& hit) {
         net::PacketWriter w;
@@ -346,6 +347,7 @@ HostWorld::~HostWorld() {
     cb.spells().set_cast_hook(nullptr);
     for (const auto& kv : members_) cb.remove_remote_hero(kv.first);
     s_.brain().set_extra_awake({});
+    s_.kept().set_network(false);
     if (s_.config().sector_functions) s_.sectors().set_extra_centers({});
 }
 

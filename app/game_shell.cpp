@@ -1542,6 +1542,7 @@ void GameShell::handle_requests() {
                 game::SessionConfig cfg;
                 cfg.hero = rq.hero;
                 cfg.exe_path_search = original_;  // Original-Modus: Wegsuche der Exe (S8)
+                cfg.survivors_heal = original_;
                 cfg.sync_sectors = auto_.on;
                 if (auto_.on) cfg.seed = auto_.seed;
                 cfg.hero_speed = cheats_.speed;

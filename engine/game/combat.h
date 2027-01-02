@@ -390,6 +390,8 @@ public:
     const CreatureFight* fight(uint32_t id) const;
     // Kampfzustand einer Kreatur (legt ihn bei Bedarf an); nullptr, wenn es die Kreatur nicht gibt.
     CreatureFight* ensure(uint32_t id);
+    // A kept creature is back (kept_creatures.h): fights on with this level and health, 0 for all of its health.
+    void reinstate(uint32_t id, int level, bool champion, int health);
     FightPose hero_pose() const;
     FightPose pose(uint32_t creature_id) const;
 

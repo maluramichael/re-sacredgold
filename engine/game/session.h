@@ -23,6 +23,7 @@
 #include "game/explored_map.h"
 #include "game/game.h"
 #include "game/heavy_steps.h"
+#include "game/kept_creatures.h"
 #include "game/screen_shake.h"
 #include "game/script_host.h"
 #include "game/sector_store.h"
@@ -61,6 +62,7 @@ struct SessionConfig {
     uint32_t seed = 1;
     bool sector_functions = true;  // Init/Enter der Sektoren um den Helden
     bool exe_path_search = false;  // Original-Modus: Wegsuche der Exe statt A* (game/path.h)
+    bool survivors_heal = false;   // original mode: kept creatures come back unhurt (game/kept_creatures.h)
     // Sektorfunktionen laden ihren Sektor selbst, statt auf den Lader der Darstellung zu warten: dann hängt der
     // Ablauf nur an Befehlen und Seed, nicht an der Uhr (Autopilot, flow/autopilot.h).
     bool sync_sectors = false;
@@ -113,6 +115,8 @@ public:
     const GameScriptHost& host() const { return *host_; }
     SectorRunner& sectors() { return *runner_; }
     const SectorRunner& sectors() const { return *runner_; }
+    KeptCreatures& kept() { return kept_; }
+    const KeptCreatures& kept() const { return kept_; }
     // Kampf (docs/module-combat.md), nach dem Laden vorhanden. Beute legt das Paket interact auf den Boden
     // (Combat::take_drops, Interaction::update).
     Combat& combat() { return *combat_; }
@@ -185,6 +189,7 @@ private:
     std::unique_ptr<script::ScriptTree> tree_;
     std::unique_ptr<ActorTypes> types_;
     Population pop_;
+    KeptCreatures kept_;
     std::unique_ptr<CreatureBrain> brain_;
     std::unique_ptr<GameScriptHost> host_;
     std::unique_ptr<script::Interpreter> interp_;

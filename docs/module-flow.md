@@ -87,11 +87,23 @@ Nach OpenSacred `docs/re/spawning.md` "FillSector" (0x47C610), die Dichte selbst
 
 Rudel (selbst gelesen, Karte 3608, `engine/game/fill_packs`): drei Zähler je Lauf bestimmen, wer anführt (`0x47D755` bis `0x47DD6B`; Goblinkrieger 4 oder 5 Plätze, Diebe 3 oder 4, Wölfe 2 bis 4, Dunkel- und Eiselfen 4 bis 8, einige Typen führen immer). Ein Anführer verlangt 2.000 Zellen Abstand zu jedem früheren (`0x47DEE5`, verglichen werden Zellen), also stellt ein Lauf nur den ersten auf und lässt jeden weiteren fallen. Danach rückt, wer die Klasse des Anführers teilt, auf eine begehbare Zelle höchstens zwei neben ihn, bis die Plätze voll sind (`0x47E14E` bis `0x47E3C7`). Belegt (`combat_pack_slots`, `combat_fill_packs`): in den neun Sektoren 45 bis 47, 42 bis 44 standen im laufenden Original mindestens 130 feindliche Kreaturen (in dreien hatte die Heldin vor der Zählung gekämpft), in den meisten Sektoren ein Rudel von fünf oder sechs beieinander; die Engine macht 135 (vorher 147). In Verliesen sind es halb so viele Plätze, auch im Zähler (alle Zweige enden in `0x47DD6B`). Verlies ist ein Sektor, in dessen 256-Byte-Anhang aus `sectors.wldx` ein belegter Eintrag die Art 4 hat (`0x622E20`, Zeiger `+0x17C` gesetzt bei `0x638081`; 2.428 von 6.050 Sektoren; `combat_dungeon_packs`). Anführer und Nachrücker teilen eine Gruppennummer, die den Alarm trägt (`module-combat.md` "Gruppenalarm").
 
-Stufe und Waffen: `module-combat.md`. Abweichungen (eigene Festlegung): keine Champions und Bosse beim Füllen, keine behaltenen Kreaturen und keine Respawn-Sperre (jedes Betreten füllt neu), keine Krabben und Fische in den Gewässern, kein `ReplaceSpawn`.
+Stufe und Waffen: `module-combat.md`. Abweichungen (eigene Festlegung): keine Champions und Bosse beim Füllen, keine Respawn-Zeiten, keine Krabben und Fische in den Gewässern, kein `ReplaceSpawn`.
+
+### Kept creatures (SAC-9333, read in the exe)
+
+What a fill made and is still alive when the hero leaves comes back with him, what he killed does not (`engine/game/kept_creatures`, tests `kept_creatures_*`).
+
+- **Who is kept** (`0x4954C0`): only creatures of the fill (`0x480D40` marks them, `+0x2B8` bit `0x80`), alive, with more than 1 health (`0x495848`), and not of class 5 in `Creature.pak` (`0x426A80`). Creatures that the Enter function of a script made are removed and made again by it.
+- **What is kept:** a record of 48 bytes with type, flags, equipment, level, spell, group, champion mark, side and place, in a list at the sector (`+0x5A0`), and the time of leaving (`+0x59C`, written at `0x495A12`). The time is only written when a creature was kept, and a later leaving empties the list but not the time. So a camp that was killed to the last before the first leaving is filled again, one that was emptied after a return stays empty.
+- **When a sector fills** (`0x47C610`): not while it has a time and the last fill was in its own area (`0x47CD02` to `0x47CD18`; area: keyx `+0x2C0`, last area: `0x94E080`). A fill in another area drops the lists and times of all sectors outside of it (`0x47CD5A` to `0x47CDEF`). `FillRegion` shares this code. After the Enter function `0x4939F0` puts the kept creatures back.
+- **Network game** (`0x182EBEC`): keeps nothing, every entering fills.
+- **Saves:** the original writes time and list with the sector (`0x623240`, mark `0x01234321`), our save has the section `KEPT` (`module-savegame.md`). The kept creatures of an original save are not read yet: its sectors fill at the first entering.
+
+**Deviation:** the record of the original has no health, its survivors come back unhurt. Here they keep their wounds, only the original mode heals them (`SessionConfig::survivors_heal`). The times after which a sector fills again although it was left (respawn) are missing, and the horse of a rider is not treated apart.
 
 ### Sektorfunktionen (übernommen, angepasst)
 
-`Sector%d%03dInit` einmal, `...Enter` bei jedem Betreten, für die 3 x 3 Sektoren um den Sektor des Helden; beim Verlassen gehen die Kreaturen und Objekte der Enter-Funktionen und Füllungen des Sektors (docs/re/spawning.md "The sectors' functions"). Abweichung: die Funktionen laufen erst, wenn der Sektor geladen ist (der Hintergrundfaden lädt ihn ohnehin für die Ansicht), höchstens zwei Sektoren je Bild; beim Laden der Sitzung sofort. Die Regionsfunktionen (`Region<n>Init`, `Enter`, `Exit`) laufen mit (docs/module-script.md "Regionsfunktionen").
+`Sector%d%03dInit` einmal, `...Enter` bei jedem Betreten, für die 3 x 3 Sektoren um den Sektor des Helden; beim Verlassen gehen die Kreaturen und Objekte der Enter-Funktionen und Füllungen des Sektors, die lebenden der Füllungen kommen wieder ("Kept creatures"; docs/re/spawning.md "The sectors' functions"). Abweichung: die Funktionen laufen erst, wenn der Sektor geladen ist (der Hintergrundfaden lädt ihn ohnehin für die Ansicht), höchstens zwei Sektoren je Bild; beim Laden der Sitzung sofort. Die Regionsfunktionen (`Region<n>Init`, `Enter`, `Exit`) laufen mit (docs/module-script.md "Regionsfunktionen").
 
 ## Kreaturen
 
@@ -179,7 +191,7 @@ Unter `docs/images/`, aufgenommen mit dem Testskript oben im Hintergrundmodus ü
 
 - Kampf, Stufen, Gegenstände der Kreaturen (MakeGroup, Waffenpools), Beute: Paket rules. Die Ausrüstung der Kreaturen wird gemerkt, aber nicht gezeichnet.
 - Dialoge, Questbuch, Kompass, Auslöser (Türen öffnen, `TriggerPatch`), Zeitgeber.
-- FillSector vollständig (eine Stufe je Lauf (`0x47D1AF`: die Heldenstufe zwischen niedrigster und höchster gehalten), Waffen aus `MakeGroup`, halbe Rudelplätze in Verliesen, Respawn, behaltene Kreaturen), Krabben und Fische, `ReplaceSpawn`, `RegionChange`, `FillRegion`.
+- FillSector vollständig (eine Stufe je Lauf (`0x47D1AF`: die Heldenstufe zwischen niedrigster und höchster gehalten), Waffen aus `MakeGroup`, halbe Rudelplätze in Verliesen, Respawn), Krabben und Fische, `ReplaceSpawn`, `RegionChange`, `FillRegion`.
 - KI der Bürger (Häuser, Partner, Tageszeiten), Gesten, Gruppenschritte, Ausweichen, Gedränge.
 - Speichern des Sitzungszustands (Meilenstein 13), Namenseingabe in der Heldenwahl (Name ist der Vorgabename der Klasse).
 - Modelle: Häutung auf der CPU je Kreatur und Bild; bei vielen Kreaturen im Bild (Städte) wäre eine Pose je Modell und Bewegungsbild oder Häutung auf der Grafikkarte besser.

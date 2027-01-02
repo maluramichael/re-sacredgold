@@ -476,6 +476,13 @@ CreatureFight* Combat::enlist(const Creature& c, int level, bool champion) {
     return &fights_.insert_or_assign(c.id, f).first->second;
 }
 
+void Combat::reinstate(uint32_t id, int level, bool champion, int health) {
+    const Creature* c = creature(id);
+    if (!c) return;
+    CreatureFight* f = enlist(*c, (std::max)(1, level), champion);
+    if (health > 0) f->health = (std::min)(f->health, health);
+}
+
 int Combat::reach_to(uint32_t creature_id) const {
     const Creature* c = creature(creature_id);
     const int a = type_size(hero_type(), hero_.weapon_type != 0);

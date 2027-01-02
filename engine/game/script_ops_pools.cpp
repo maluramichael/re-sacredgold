@@ -177,6 +177,7 @@ bool GameScriptHost::fill_region(const Record& r) {
     const int y0 = (std::min)(p->v[1], q->v[1]), y1 = (std::max)(p->v[1], q->v[1]);
     const int floor = (std::max)(0, p->v[2]);
     if (x0 < 0 || y0 < 0 || x1 - x0 > 640 || y1 - y0 > 640) return false;
+    if (!may_fill(x0 >> 6, y0 >> 6)) return true;
     SpawnValues sv;
     const auto found = spawn_values_.find((y0 >> 6) * 100 + (x0 >> 6));
     if (found != spawn_values_.end()) sv = found->second;

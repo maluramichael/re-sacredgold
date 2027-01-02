@@ -15,6 +15,7 @@
 #include "game/fill_packs.h"
 #include "game/forge.h"
 #include "game/horses.h"
+#include "game/kept_creatures.h"
 #include "game/sector_store.h"
 #include "game/terrain.h"
 #include "gamedata/sound_names.h"
@@ -921,6 +922,10 @@ bool GameScriptHost::fill_cell(int sx, int sy, int& cx, int& cy) {
     return false;
 }
 
+bool GameScriptHost::may_fill(int sx, int sy) {
+    return !kept_ || kept_->begin_fill({key_of(sx, sy), terrain_.store().area(sx, sy)});
+}
+
 void GameScriptHost::fill_sector(const Record& r) {
     // docs/re/spawning.md "FillSector" (0x47C610), vereinfacht: Dichte, Faktor, Zahl, Typ nach Gewicht, Zelle,
     // Rudel, Varianten der Hasen und Krähen, Seite, Richtung, Waffen und Rüstung (fill_items).
@@ -956,7 +961,7 @@ void GameScriptHost::fill_sector(const Record& r) {
                 break;
         }
     }
-    if (lines.empty() || sx < 0 || sy < 0) return;
+    if (lines.empty() || sx < 0 || sy < 0 || !may_fill(sx, sy)) return;
     ++stats_.fills;
     const SpawnValues& sv = spawn_values_[key_of(sx, sy)];
     // 1. Dichte nach der Stufe des Helden (fill_density); ohne SpawnValues 50 % und der untere Wert.
@@ -1189,6 +1194,7 @@ void SectorRunner::apply_centers() {
         if (now.count(k)) continue;
         // Verlassen (0x4954C0): Objekte der Enter-Funktionen und Füllungen des Sektors gehen.
         ++stats_.exits;
+        if (kept_) kept_->leave({k, store_.area(k % 100, k / 100)}, pop_, *types_, *combat_);
         stats_.removed += uint64_t(pop_.remove_sector_transients(k % 100, k / 100));
         pending_.erase(std::remove(pending_.begin(), pending_.end(), k), pending_.end());
     }
@@ -1257,6 +1263,7 @@ int SectorRunner::pump(int max, bool force) {
             it_.run_function(f);
             ++stats_.enters;
         }
+        if (kept_) kept_->come_back(k, pop_, *combat_);
         host_.begin(Origin::Script);
         ++done;
     }
