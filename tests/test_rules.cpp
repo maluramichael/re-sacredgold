@@ -323,8 +323,8 @@ SACRED_TEST_DATA(rules_armour_skill) {
     CreatureGear gear;
     gear.items = {&item};
     const auto player = compute_hero_block(b, creature(g, 1), hero);
-    constexpr bool boss = false, champion = false;
-    const auto foe = compute_creature_block(b, npc, 30, Difficulty::Bronze, boss, champion, gear);
+    constexpr bool kBoss = false, kChampion = false;
+    const auto foe = compute_creature_block(b, npc, 30, Difficulty::Bronze, kBoss, kChampion, gear);
     const float expected = 150 + skill_curve(b.curve(bal::R_Ph), 10);
     for (const auto* block : {&player, &foe}) {
         check(nearby(block->resistance[kPhysical], expected, 0.001), "Armour adds to the item's 50 percent");
