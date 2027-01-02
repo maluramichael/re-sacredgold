@@ -146,6 +146,29 @@ SACRED_TEST_DATA(uw_state_takes_dialogue) {
     check(wayne.gone, "without it the body goes");
 }
 
+// SetGroupState 51 destroys the living members and skips the dead (0x49ED3A, 0x49F0BD, 0x49FAF0).
+SACRED_TEST_DATA(uw_group_state_removes_group) {
+    const Underworld w(game_dir, kDaemon);
+    std::string fallen;
+    for (const game::Creature& c : w.s->population().creatures())
+        if (fallen.empty() && c.hostile && !c.dead && c.name.rfind("res:", 0) == 0) fallen = c.name;
+    for (const std::string& name : {std::string(kLords[0]), std::string(kLords[1]), std::string(kLords[2]), fallen})
+        w.record("SetNPCState 01:\"" + name + "\" 11:9999");
+    w.record("SetNPCState 01:\"" + fallen + "\" 09:\"dlg_sir_teppic_7606_a\"");
+    w.slay(fallen);
+    check(w.creature(fallen).dead && !w.s->host().group_is_dead(9999), "one of four is dead");
+
+    w.record("SetGroupState 11:9998 51");
+    for (const char* lord : kLords) w.creature(lord);
+    w.record("SetGroupState 11:9999 51");
+    for (const char* lord : kLords)
+        check(w.s->population().find_creature(lord) == nullptr, std::string("removed: ") + lord);
+    check(w.s->host().group_is_dead(9999), "nobody of the group is left alive");
+    check(w.creature(fallen).dialog_name == "dlg_sir_teppic_7606_a", "the body stays and keeps its dialogue");
+    w.wait(1);
+    w.creature(fallen);
+}
+
 SACRED_TEST_DATA(uw_quest_remembrance) {
     const Underworld w(game_dir, kGladiator);
     check(!w.has(7622, script::kQuestSetUp), "7622 is not there at the start");

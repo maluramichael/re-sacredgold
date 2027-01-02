@@ -259,6 +259,16 @@ int Population::remove_named(const std::string& name) {
     return n;
 }
 
+int Population::remove_living_group(int32_t group) {
+    int n = 0;
+    for (Creature& c : creatures_)
+        if (!c.gone && !c.dead && c.group == group) {
+            c.gone = true;
+            ++n;
+        }
+    return n;
+}
+
 int Population::remove_sector_transients(int sx, int sy) {
     int n = 0;
     for (Creature& c : creatures_)

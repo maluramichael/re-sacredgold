@@ -238,6 +238,8 @@ public:
     WorldObject* find_object(const std::string& name);
     // Entfernt Kreatur und Objekte dieses Namens (DelNPC/DelOBJ). Zahl der entfernten.
     int remove_named(const std::string& name);
+    // Removes the living members of the script group and leaves its dead. Returns how many went.
+    int remove_living_group(int32_t group);
     // Entfernt die Objekte der Enter-Funktionen und Füllungen, die im Sektor stehen (Verlassen des Sektors).
     int remove_sector_transients(int sx, int sy);
     // Löscht entfernte aus den Listen (Kennungen bleiben).

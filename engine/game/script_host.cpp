@@ -661,9 +661,14 @@ void GameScriptHost::set_npc_state(const Record& r) {
 
 void GameScriptHost::set_group_state(const Record& r) {
     // 0x49E760: Marken, Seite (08/0E), Dialog (09) und Funktionen (05, 60) wie SetNPCState, für jedes Mitglied; die
-    // Tags des Gefolges kennt der Datensatz nicht. 51 (Mitglieder vernichten) ist nicht umgesetzt.
+    // Tags des Gefolges kennt der Datensatz nicht.
     const Operand* g = r.find(0x11);
     if (!g || g->v[0] <= 0) return;
+    // 51 destroys the living members, the dead are skipped (0x49F0BD); no other tag of the record counts (0x49ED3A).
+    if (r.find(0x51)) {
+        stats_.removed += uint64_t(pop_.remove_living_group(g->v[0]));
+        return;
+    }
     for (Creature& c : pop_.creatures())
         if (!c.gone && !c.dead && c.group == g->v[0]) apply_state(c, r, false);
 }
