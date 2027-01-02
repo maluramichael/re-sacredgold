@@ -1325,8 +1325,10 @@ void Combat::kill(Creature& c, CreatureFight& f, Slayer by) {
         s_.character().set_last_foe({uint32_t(c.type), int(std::clamp(defense, 0.0f, 65535.0f))});
     }
     // Beute und Erfahrung nur für den Helden und die Seinen (ohne Töter vermutet nichts davon).
-    if (by == Slayer::Hero || by == Slayer::Follower)
+    if (by == Slayer::Hero || by == Slayer::Follower) {
+        count_region_kill(c);
         if (const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c.type))) reward(c, f, *rec);
+    }
     // Die Sterbeaktion würfelt ihre Bewegung erst, nachdem Beute und Erfahrung vergeben sind (0x533BA8, 0x53ECA0).
     f.death_slot = death_clip_slot(random_, timing(c.type, FightMotion::Death, 0, 228).valid);
     f.death_len = timing(c.type, FightMotion::Death, 0, f.death_slot).duration;

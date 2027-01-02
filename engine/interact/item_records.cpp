@@ -363,7 +363,9 @@ void Interaction::show_count_notices() {
     // Zeile "<Name>:<erreicht> <COUNT_MIDDLE> <verlangt>" (0x94F6D8), am Ende der Text 17631 oder 17643.
     for (const game::CountNotice& n : s_.host().take_count_notices()) {
         InfoLine l;
-        if (n.done < n.asked) {
+        if (!n.text.empty()) {
+            l.key = n.text;
+        } else if (n.done < n.asked) {
             const std::string name =
                 n.item ? s_.data().weapon_name(uint32_t(n.type)) : s_.data().creature_name(uint32_t(n.type));
             l.literal =

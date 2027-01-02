@@ -11,10 +11,13 @@ struct GameData;
 
 namespace sacred::game {
 
+class RegionKills;
+
 struct GameDataDeleter {
     void operator()(GameData* p) const;
 };
 GameData* session_load_game_data(const Vfs& vfs);
 std::unique_ptr<ActorTypes> session_actor_types(const GameData& gd, double game_speed);
+void session_start_region_kills(RegionKills& kills, const GameData& gd);
 
 }  // namespace sacred::game

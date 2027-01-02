@@ -41,6 +41,7 @@ struct CountNotice {
     int32_t type = 0;
     int done = 0, asked = 0;
     bool item = false;
+    std::string text;  // key of a ready line, without a count
 };
 
 }  // namespace sacred::game

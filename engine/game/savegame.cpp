@@ -51,6 +51,7 @@ constexpr uint32_t kTagArts = save_tag('A', 'R', 'T', 'R');      // the running 
 constexpr uint32_t kTagMap = save_tag('M', 'A', 'P', 'S');       // aufgedeckte Karte (Karte 3711)
 constexpr uint32_t kTagFoe = save_tag('L', 'F', 'O', 'E');       // the foe killed last; without it none
 constexpr uint32_t kTagKept = save_tag('K', 'E', 'P', 'T');      // kept_creatures.h; without it none
+constexpr uint32_t kTagKills = save_tag('R', 'K', 'I', 'L');     // region_kills.h; without it full counters
 constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
 constexpr uint32_t kTagScriptWorld = save_tag('S', 'W', 'L', 'D');  // Pools und Regionen (script_world.h)
 constexpr uint32_t kTagRegions = save_tag('R', 'E', 'G', 'N');      // gelaufene Region<n>Init (#3756)
@@ -1040,6 +1041,7 @@ struct Staged {
     ExploredMap map;
     std::map<int, bool> regions;  // fehlt in älteren Ständen: dort lief keine Regionsfunktion
     KeptCreatures::State kept;
+    std::vector<RegionKills::Counter> region_kills;
     std::vector<uint8_t> arts;  // the section ARTR, read into the session's arts once it stands
     // The flags stand together: spread over the members they cost 33 bytes of padding (clang-tidy).
     bool has_music = false;
@@ -1105,6 +1107,8 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
         st.runner = read_runner(r);
     } else if (tag == kTagKept) {
         st.kept = KeptCreatures::read(r);
+    } else if (tag == kTagKills) {
+        st.region_kills = RegionKills::read(r);
     } else if (tag == kTagMap) {
         st.has_map = true;
         st.map = ExploredMap::load(r);
@@ -1184,7 +1188,7 @@ bool is_core_tag(uint32_t t) {
            t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene ||
            t == kTagCombos || t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions ||
            t == kTagBar || t == kTagArts || t == kTagSpells || t == kTagNightBar || t == kTagSides ||
-           t == kTagSurvival || t == kTagFoe || t == kTagClock || t == kTagKept;
+           t == kTagSurvival || t == kTagFoe || t == kTagClock || t == kTagKept || t == kTagKills;
 }
 
 constexpr bool kFlying = true;
@@ -1281,6 +1285,7 @@ void apply(GameSession& s, Staged& st) {
     st.runner.regions = std::move(st.regions);
     s.sectors().restore(st.runner);
     s.kept().restore(std::move(st.kept));
+    s.region_kills().restore(st.region_kills);
     for (const auto& t : st.targets)
         for (CreatureFight& f : st.combat.fights)
             if (f.id == t.first) f.target = t.second;
@@ -1493,6 +1498,11 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         SaveWriter w;
         KeptCreatures::write(w, s.kept().state());
         append_section(out, kTagKept, w);
+    }
+    {
+        SaveWriter w;
+        s.region_kills().write(w);
+        append_section(out, kTagKills, w);
     }
     {
         SaveWriter w;

@@ -512,6 +512,7 @@ private:
     // bekehrt und bringt dem Helden Beute und Erfahrung wie er selbst (0x533CD2, Liste +0x39C).
     enum class Slayer : uint8_t { None, Other, Follower, Hero };
     void kill(Creature& c, CreatureFight& f, Slayer by);
+    void count_region_kill(const Creature& c);
     void reward(Creature& c, const CreatureFight& f, const CreatureRecord& rec);
     void pay_experience(const Creature& c, const CreatureFight& f, const CreatureRecord& rec, const RemoteHero* killer);
     int own_greed() const;

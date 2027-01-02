@@ -3,6 +3,7 @@
 #include "game/session_data.h"
 
 #include "assets/vfs.h"
+#include "game/region_kills.h"
 #include "gamedata/gamedata.h"
 
 namespace sacred::game {
@@ -17,6 +18,10 @@ void GameDataDeleter::operator()(GameData* p) const {
 
 std::unique_ptr<ActorTypes> session_actor_types(const GameData& gd, double game_speed) {
     return std::make_unique<ActorTypes>(gd.items, gd.creatures, game_speed);
+}
+
+void session_start_region_kills(RegionKills& kills, const GameData& gd) {
+    kills.start(gd.balance.regions);
 }
 
 }  // namespace sacred::game

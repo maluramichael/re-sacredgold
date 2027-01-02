@@ -162,6 +162,7 @@ bool apply_original_save(GameSession& s, const OriginalSave& save, std::vector<s
         apply_quests(s, save.quests, again);
         apply_original_creatures(s, save.world, save.quests, notes);
         s.kept().restore({});  // what the start of the session left behind is not part of the save
+        s.region_kills().restore({});
         // Teleport, Filme und Töne aus diesen Skriptläufen gelten nicht: das alles liegt vor dem Speichern.
         CellPos dropped;
         s.host().take_hero_teleport(dropped);

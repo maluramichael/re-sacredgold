@@ -32,6 +32,7 @@ Eine Zeile je Datei. Suchen mit `git grep "Begriff" docs`.
     - [combat/kampfkuenste/combos.md](combat/kampfkuenste/combos.md): Combos
   - [combat/nachtform.md](combat/nachtform.md): Nachtform der Vampirin
   - [combat/creature-spells.md](combat/creature-spells.md): Zauber der Kreaturen
+  - [combat/region-bosses.md](combat/region-bosses.md): Kills that bring the boss of a region
   - [combat/messung-original.md](combat/messung-original.md): Messungen gegen das laufende Original
 - [module-events.md](module-events.md): Ereignisbus und Erfolge, Sitzungsstatistik, Beute-Protokoll, Schadensanzeige
 - [module-flow.md](module-flow.md): vom Menü ins Spiel, Skript-Host, Kreaturen und Objekte

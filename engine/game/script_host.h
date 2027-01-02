@@ -239,6 +239,8 @@ public:
     bool count_collect(int32_t item, std::string& function);
     const ScriptDrop* drop_of(int32_t creature_type) const;
     std::vector<CountNotice> take_count_notices();
+    // A line on the screen that comes from the rules, not from a script.
+    void notify(const std::string& text_key);
     // Pools und Regionen (script_world.h), eigener Spielstandabschnitt neben HostSnapshot.
     const ScriptWorld& script_world() const { return world_; }
     void restore_script_world(ScriptWorld w) { world_ = std::move(w); }

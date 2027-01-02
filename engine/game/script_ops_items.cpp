@@ -51,7 +51,7 @@ bool step(std::vector<CountEntry>& list, int32_t type, bool item, std::vector<Co
     const auto it = std::find_if(list.begin(), list.end(), [type](const CountEntry& e) { return e.type == type; });
     if (it == list.end()) return false;
     --it->left;
-    notices.push_back({type, it->asked - it->left, it->asked, item});
+    notices.push_back({type, it->asked - it->left, it->asked, item, {}});
     if (it->left <= 0) {
         function = it->function;
         list.erase(it);
@@ -80,6 +80,12 @@ const ScriptDrop* GameScriptHost::drop_of(int32_t creature) const {
     for (const ScriptDrop& d : items_.drops)
         if (d.creature == creature) return &d;
     return nullptr;
+}
+
+void GameScriptHost::notify(const std::string& text_key) {
+    CountNotice line;
+    line.text = text_key;
+    notices_.push_back(std::move(line));
 }
 
 std::vector<CountNotice> GameScriptHost::take_count_notices() {

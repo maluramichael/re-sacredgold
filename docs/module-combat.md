@@ -8,6 +8,7 @@ Weitere Abschnitte in eigenen Dateien:
 
 - [combat/kampfkuenste.md](combat/kampfkuenste.md): "Kampfkünste im Spiel (#3708)"
 - [combat/nachtform.md](combat/nachtform.md): "The Vampiress's night form" (Werte, Sonne, Blutrausch)
+- [combat/region-bosses.md](combat/region-bosses.md): kill counters of the regions and their final battles
 - [combat/messung-original.md](combat/messung-original.md): "S9: Der erste Kampf gegen die Exe", "Ist der Kampf zu hart? Gemessen gegen das laufende Original"
 
 ## Dateien
