@@ -59,6 +59,12 @@ struct Camp {
         const game::Hero& h = s->game().hero();
         return std::hypot(c.x - h.x, c.y - h.y);
     }
+    // A companion waits while a foe is near the hero (CreatureBrain::follow), and where the foes of a sector stand is
+    // luck: the cases about his way send them off first.
+    void send_foes_off() const {
+        for (game::Creature& c : s->population().creatures())
+            if (c.hostile && c.origin != game::Origin::Start) c.gone = true;
+    }
     void call(const char* function) { check(s->interpreter().run_function(function), std::string(function)); }
 };
 
@@ -89,6 +95,7 @@ SACRED_TEST_DATA(follow_wilbur) {
     check(!c.creature(kWilbur).hostile, "und friedlich");
 
     // Die Heldin läuft los, Wilbur geht mit und bleibt in ihrer Nähe.
+    c.send_foes_off();
     check(c.s->game().walk_to_cell(game::CellPos{2814, 3197, 0}), "Weg nach Westen");
     c.run(15.0);
     check(c.away(kWilbur) <= 260 && c.away(kWilbur) >= 100, "er steht bei ihr: " + where(c));
@@ -105,6 +112,7 @@ SACRED_TEST_DATA(follow_wilbur) {
     std::string error;
     check(game::load_session_state(*loaded.s, ByteView(data.data(), data.size()), &error), error);
     check((loaded.creature(kWilbur).flags & game::kFollowMask) == game::kFollowCompanion, "nach dem Laden im Gefolge");
+    loaded.send_foes_off();
     check(loaded.s->game().walk_to_cell(game::CellPos{2907, 3360, 0}), "Weg zum Lager");
     loaded.run(12.0);
     check(loaded.away(kWilbur) <= 300, "folgt nach dem Laden: " + where(loaded));
@@ -131,6 +139,7 @@ SACRED_TEST_DATA(follow_walking_through_gate) {
     c.hero_to(2840, 3198);
     c.call("OrkChampionTot43");  // opens the door of the hut
     c.call("Exit43");
+    c.send_foes_off();
     check(c.s->game().walk_to_cell(game::CellPos{2814, 3197, 0}), "way to the west");
     for (int i = 0; i < 100 && !c.creature(kWilbur).moving(); ++i) c.run(0.1);
     check(c.creature(kWilbur).moving(), "he walks: " + where(c));
