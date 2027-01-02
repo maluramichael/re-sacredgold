@@ -163,92 +163,112 @@ SACRED_TEST_DATA(quest_book_window) {
     images.release(r);
 }
 
+namespace {
+
+// A type of book with a text in one of the later chapters, so that the tab has to find it; 0: none.
+uint32_t later_book(const GameData& gd) {
+    for (uint32_t t = 1; t < gd.items.size(); ++t)
+        if (gd.items[t].book_text() && gd.items[t].raw[0x62] > 0 && gd.items[t].raw[0x62] < 5 &&
+            game::make_inventory_item(gd, t).category == rules::cat::Book)
+            return t;
+    return 0;
+}
+
+struct BookRig {
+    BookRig(const game::GameSession& session, const interact::Interaction& interaction, game::HeroCharacter& who)
+        : s(session), in(interaction), hero(who), ui(fonts), us(make_ui_scale(1024, 768)) {
+        ui.begin(nullptr, us, UiInput());
+    }
+    hud::HudFrame run(hud::HudInput input) {
+        book.before_hud(ui, input, h, in, hero);
+        return h.frame(ui, input, hero, 720);
+    }
+    void click(const std::string& target) {
+        hud::HudInput input;
+        check(book.target(target, us, input.mouse_x, input.mouse_y), "target " + target);
+        input.left_pressed = true;
+        run(input);
+    }
+    // Puts a book of the type into the backpack and right clicks it.
+    void read(uint32_t type, const std::string& what) {
+        const uint32_t id = hero.inventory().add_item(game::make_inventory_item(s.data(), type));
+        hud::HudInput input;
+        if (const rules::GridItem* g = hero.inventory().backpack().find(id))
+            hud::Hud::target("cell:" + std::to_string(g->x) + ":" + std::to_string(g->y), us, hero.hero_class(),
+                             hero.level(), input.mouse_x, input.mouse_y);
+        input.right_pressed = true;
+        const hud::HudFrame f = run(input);
+        check(!hero.inventory().item(id), "the book is used up: " + what);
+        check(std::count(f.sounds.begin(), f.sounds.end(), hud::kSoundUseItem) == 1, "sound of using it: " + what);
+    }
+
+    const game::GameSession& s;
+    const interact::Interaction& in;
+    game::HeroCharacter& hero;
+    FontCache fonts;
+    Ui ui;
+    hud::Hud h;
+    hud::QuestBookWindow book;
+    UiScale us;
+};
+
+void dump_books(BookRig& rig, const Vfs& vfs, const std::string& path) {
+    const TextureArchive tex(vfs.require("PAK/texture.pak"));
+    SoftRenderer r(1024, 768);
+    hud::HudImages images;
+    images.load(tex, r);
+    rig.h.set_images(&images);
+    rig.book.set_images(&images);
+    r.begin_frame(0xff1c2a18u);
+    rig.ui.begin(&r, rig.us, UiInput());
+    rig.h.draw(rig.ui, rig.hero, 720);
+    rig.book.draw(rig.ui, rig.hero);
+    Image img;
+    r.end_frame(&img);
+    write_file(path, encode_png(img));
+    images.release(r);
+}
+
+}  // namespace
+
 // A right click on a book in the backpack: it joins the read books and is used up (0x54AA80, 0x5CBFC0); the list is
 // saved and the third tab of the quest book shows it again (0x6B04B0).
 SACRED_TEST_DATA(quest_book_read_books) {
-    Vfs vfs(game_dir, "");
+    const Vfs vfs(game_dir, "");
     FontLibrary lib;
     lib.add(path_join(game_dir, "font/ANTQS__.TTF"));
     lib.add(path_join(game_dir, "font/CAROLING.TTF"));
     game::SessionConfig cfg;
     cfg.hero.hero_class = 1;
     game::GameSession s(vfs, cfg);
-    interact::Interaction in(s);
+    const interact::Interaction in(s);
     s.load_all();
-    const GameData& gd = s.data();
-    game::HeroCharacter& hero = s.character();
-
-    // A book of a later chapter, so that the tab has to find it.
-    uint32_t type = 0;
-    for (uint32_t t = 1; t < gd.items.size() && !type; ++t)
-        if (gd.items[t].book_text() && gd.items[t].raw[0x62] > 0 && gd.items[t].raw[0x62] < 5 &&
-            game::make_inventory_item(gd, t).category == rules::cat::Book)
-            type = t;
+    const uint32_t type = later_book(s.data());
     check(type != 0, "the game has a book with a text");
+    BookRig rig(s, in, s.character());
+    game::HeroInventory& inv = rig.hero.inventory();
 
-    FontCache fonts;
-    Ui ui(fonts);
-    hud::Hud h;
-    hud::QuestBookWindow book;
-    const UiScale us = make_ui_scale(1024, 768);
-    ui.begin(nullptr, us, UiInput());
-    auto run = [&](hud::HudInput input) {
-        book.before_hud(ui, input, h, in, hero);
-        return h.frame(ui, input, hero, 720);
-    };
-    auto read = [&](const char* what) {
-        const uint32_t id = hero.inventory().add_item(game::make_inventory_item(gd, type));
-        const rules::GridItem* g = hero.inventory().backpack().find(id);
-        check(g != nullptr, std::string("book in the backpack: ") + what);
-        hud::HudInput input;
-        hud::Hud::target("cell:" + std::to_string(g->x) + ":" + std::to_string(g->y), us, hero.hero_class(),
-                         hero.level(), input.mouse_x, input.mouse_y);
-        input.right_pressed = true;
-        const hud::HudFrame f = run(input);
-        check(!hero.inventory().item(id), std::string("the book is used up: ") + what);
-        check(std::count(f.sounds.begin(), f.sounds.end(), hud::kSoundUseItem) == 1,
-              std::string("sound of using it: ") + what);
-    };
-    h.set_inventory_open(true, &hero);
-    read("new");
-    read("read before");
-    check(hero.inventory().read_books() == std::vector<uint32_t>{type}, "the book is on the list once");
+    hud::HudInput bag;
+    bag.key_inventory = true;
+    rig.run(bag);
+    rig.read(type, "new");
+    rig.read(type, "read before");
+    check(inv.read_books() == std::vector<uint32_t>{type}, "the book is on the list once");
 
     const std::vector<uint8_t> saved = game::save_session(s);
-    hero.inventory().set_read_books({});
+    inv.set_read_books({});
     std::string error;
     check(game::load_session_state(s, {saved.data(), saved.size()}, &error), "load: " + error);
-    check(hero.inventory().read_books() == std::vector<uint32_t>{type}, "the list is in the save");
+    check(rig.hero.inventory().read_books() == std::vector<uint32_t>{type}, "the list is in the save");
 
-    const auto& row = gd.items[type];
-    auto click = [&](const std::string& target) {
-        hud::HudInput input;
-        check(book.target(target, us, input.mouse_x, input.mouse_y), "target " + target);
-        input.left_pressed = true;
-        run(input);
-    };
     hud::HudInput open;
     open.key_book = true;
-    run(open);
-    click("book:tab:2");
-    check(book.tab() == 2 && book.chapter() == row.raw[0x62], "the tab opens at the chapter of the book");
+    rig.run(open);
+    rig.click("book:tab:2");
+    const hud::QuestBookWindow& book = rig.book;
+    check(book.tab() == 2 && book.chapter() == s.data().items[type].raw[0x62], "the tab opens at the book's chapter");
     check(book.rows().size() == 1 && book.rows()[0].id == int32_t(type), "the book is listed");
     check(!book.title().empty() && !book.text().empty(), "its title and text are shown");
-
-    if (const char* dump = std::getenv("SACRED_HUD_DUMP")) {
-        SoftRenderer r(1024, 768);
-        TextureArchive tex(vfs.require("PAK/texture.pak"));
-        hud::HudImages images;
-        images.load(tex, r);
-        h.set_images(&images);
-        book.set_images(&images);
-        r.begin_frame(0xff1c2a18u);
-        ui.begin(&r, us, UiInput());
-        h.draw(ui, hero, 720);
-        book.draw(ui, hero);
-        Image img;
-        r.end_frame(&img);
-        write_file(std::string(dump) + "/questbuch-buecher.png", encode_png(img));
-        images.release(r);
-    }
+    if (const char* dump = std::getenv("SACRED_HUD_DUMP"))
+        dump_books(rig, vfs, std::string(dump) + "/questbuch-buecher.png");
 }
