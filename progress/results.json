@@ -353,6 +353,7 @@
   "hud_pages",
   "hud_pages_sort",
   "hud_stats_damages",
+  "hud_stats_inventory_vs_oracle",
   "hud_stats_rows_of_zero",
   "hud_stats_to_hit",
   "hud_throw_asked",
