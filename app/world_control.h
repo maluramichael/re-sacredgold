@@ -70,6 +70,7 @@ private:
     bool click_interaction(const WorldTargets& on, const WorldPointer& at, const std::optional<game::CellPos>& cell);
     bool click_foe(const WorldTargets& on, const WorldPointer& at);
     bool walk_to(const WorldTargets& on, const WorldPointer& at, const std::optional<game::CellPos>& cell);
+    bool stays_on_foe(const WorldTargets& on, const WorldPointer& at) const;
 
     bool prev_left_ = false;
     double press_time_ = -1;

@@ -728,6 +728,13 @@ void Combat::cancel() {
     if (hero_.phase == HeroFight::Phase::Approach) hero_.phase = HeroFight::Phase::Idle;
 }
 
+void Combat::cut_for_walk() {
+    cancel();
+    if (hero_.phase != HeroFight::Phase::Strike) return;  // also a dead hero
+    hero_.phase = HeroFight::Phase::Idle;
+    hero_.phase_time = 0;
+}
+
 uint32_t Combat::nearest_enemy(double radius) const {
     const Hero& h = s_.game().hero();
     uint32_t best = 0;

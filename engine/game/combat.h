@@ -287,8 +287,11 @@ public:
     HealthRing health_ring(uint32_t creature_id) const;
     // Unter dem Mauszeiger mindestens 1 s (0x61258A).
     void hover_ring(uint32_t creature_id);
-    // Klick auf den Boden: Angriff aufgeben (das Laufen befiehlt die Sitzung).
+    // Gives up the attack; a stroke under way still plays to its end.
     void cancel();
+    // A left click on the ground (the session orders the walk): gives up the attack and cuts the stroke under way, a
+    // hit not yet fallen is lost (0x52F13D writes the walk order, 0x4EE030 makes it the action in any stroke).
+    void cut_for_walk();
     // ---- Mehrspieler (combat_remote.cpp, coop/net_world.h) -----------------------------------------------------
     // Spieler: Schläge gegen Abbilder (Creature::remote) rechnet der Host; der Haken bekommt Kreatur und Schlag.
     using StrikeHook = std::function<void(uint32_t creature, const rules::StrikeContext& ctx)>;

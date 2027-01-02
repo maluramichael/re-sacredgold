@@ -9,6 +9,7 @@
 //   windows | stacks | hero | near <cells> | find <type> | obj <id> | funcs [<filter>] | hp <id> <current> [<max>]
 //   run <script function> | tp <cx> <cy> | attack <death function> | walk <x> <y> (world units, ground) | trace <ms>
 //   stats <name> (hero and his foe into <name>.txt, now and after every blow; without a name: off)
+//   aim <type> (the pointer onto the nearest creature of a type; it and the hero get their health back)
 //   ground <name> (items near the hero into <name>.txt) | fight <type> <name> [<kills>] (docs/slice.md)
 //   clock <frames per s> | trace <name> <count> <pause ms> (hero into <name>.txt while the next commands run)
 // x, y are client pixels. All answers go to ORIG_LOG. Addresses are those of Sacred.exe 2.28 (md5 b35c68aa...).
@@ -589,6 +590,24 @@ void point();
 void button(int vk, UINT message, bool down);
 void on_game_thread(const char* line);
 
+// Points at the nearest creature of a type, for an order of one single click. Neither of the two dies meanwhile.
+void aim(unsigned type) {
+    char* hero = object(1);
+    const unsigned id = hero ? fight::nearest(type) : 0;
+    char* foe = id ? object(id) : nullptr;
+    if (!foe) {
+        logf("aim: no creature of type %u", type);
+        return;
+    }
+    *reinterpret_cast<int*>(foe + 0x4D8) = rd<int>(foe, 0x4D4);
+    *reinterpret_cast<int*>(hero + 0x4D8) = rd<int>(hero, 0x4D4);
+    const int dx = rd<int>(foe, 0x1C) - rd<int>(hero, 0x1C), dy = rd<int>(foe, 0x20) - rd<int>(hero, 0x20);
+    g_cursor.x = 525 + (dx - dy) * 9 / 10;
+    g_cursor.y = 380 + (dx + dy) * 9 / 20 - 35;
+    logf("aim: object %u offset %d,%d point %ld %ld", id, dx, dy, g_cursor.x, g_cursor.y);
+    point();
+}
+
 // Kills <kills> creatures of a type as a player does: the button held on the nearest one until it is dead, on the way
 // to one outside the picture held on the ground. Two seconds without a blow (a drop lies under the pointer, he runs
 // away): aim and press anew. "stats" and "ground" run along.
@@ -978,6 +997,8 @@ void execute(const char* line) {
         }
     } else if (!strcmp(verb, "shot")) {
         shot(a);
+    } else if (!strcmp(verb, "aim")) {
+        aim(unsigned(atoi(a)));
     } else if (!strcmp(verb, "fight")) {
         fight_type(unsigned(atoi(a)), b, c[0] ? atoi(c) : 1);
     } else {

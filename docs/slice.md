@@ -29,6 +29,7 @@ uv run --no-project python -I tools/oracle/native/run.py <new folder> .local/ora
 | `save-state.txt` | `s7-laden` | `--seconds 300` | saves with a known state: `saves/GAME00-hand.PAK`, `saves/GAME00-gelaufen.PAK` |
 | `save-world.txt` | | | saves with a known world state; later steps are appended to `<output>/cmd.txt` by hand |
 | `save-gold.txt` | `s7-gold` | `--put GAME00-tuer.PAK Save/GAME01.PAK --seconds 300` | sells and buys at a merchant; pictures and saves with 52, 252 and 121 gold |
+| `stroke-walk.txt` | `stroke-walk` | `--seconds 500` | a click on the ground 150 to 750 ms after the click on a goblin: blows in `stroke.txt`, action and place per frame in `try-<ms>.txt` |
 | `walk-to-and-fro.txt` | `walk-to-and-fro` | `--seconds 500` | the hero at the place where he turns round at a way point, five runs at 60 frames per second, one line per frame in `log.txt` |
 | `s8-laufen.txt` | `s8-laufen` | `--seconds 400` | the walk of `tools/play/s8-laufen.txt`: the hero in every frame in `s8-trace.txt`, ten pictures `s8-e1` to `s8-h2`. Two runs (30.12.2026) have the hero at the same place in all 2330 lines, only the time of his idle motions differs |
 | `s9-kampf.txt` | `s9-kampf` | `--seconds 1800` | 104 goblin warriors killed by a new Seraphim, every blow and the items on the ground in `s9-kampf.txt`; count with `tools/oracle/fight_count.py`, result in [module-combat.md](module-combat.md) "Counted fights" |

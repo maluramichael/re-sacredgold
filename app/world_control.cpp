@@ -124,7 +124,7 @@ void WorldControl::hold(const WorldTargets& on, const WorldPointer& at, double d
     reorder_ = kReorderSeconds;
     game::GameSession& s = on.session;
     if (attack_press_) {
-        click(on, at);
+        if (!stays_on_foe(on, at)) click(on, at);
     } else if (!s.has_combat() ||
                (!s.combat().hero_dead() && s.combat().hero().phase != game::HeroFight::Phase::Strike)) {
         // Held: straight in the direction of the pointer (0x4FB7E0), no longer to a cell.
@@ -132,6 +132,12 @@ void WorldControl::hold(const WorldTargets& on, const WorldPointer& at, double d
                                                    on.view.world_y(at.y) - on.view.cam_y);
         s.game().steer(to.x, to.y, gait_of(at));
     }
+}
+
+// Held on a foe the attack stays with it when the pointer slides onto the ground (seen in the original: it strikes on).
+bool WorldControl::stays_on_foe(const WorldTargets& on, const WorldPointer& at) const {
+    if (at.on_the_spot || !on.session.has_combat() || !on.session.combat().hero().target) return false;
+    return !on.combat_view.pick(on.session, on.hits, on.view, float(at.x), float(at.y));
 }
 
 bool WorldControl::click(const WorldTargets& on, const WorldPointer& at) {
@@ -172,7 +178,7 @@ bool WorldControl::click_interaction(const WorldTargets& on, const WorldPointer&
 }
 
 // The fight (docs/module-combat.md): the creature under the pointer, otherwise the click gives up the attack.
-// true: the click is used up (attack, or the hero lies dead or is just striking).
+// true: the click is used up (attack, or the hero lies dead).
 bool WorldControl::click_foe(const WorldTargets& on, const WorldPointer& at) {
     if (!on.session.has_combat()) return false;
     game::Combat& cb = on.session.combat();
@@ -184,9 +190,8 @@ bool WorldControl::click_foe(const WorldTargets& on, const WorldPointer& at) {
         log_line("Klick %.0f,%.0f -> Angriff auf Kreatur %u", at.x, at.y, enemy);
         return true;
     }
-    cb.cancel();
-    // A click during a strike waits for its end (fight.md "The hero's attack").
-    return cb.hero().phase == game::HeroFight::Phase::Strike;
+    cb.cut_for_walk();
+    return false;
 }
 
 bool WorldControl::walk_to(const WorldTargets& on, const WorldPointer& at, const std::optional<game::CellPos>& cell) {

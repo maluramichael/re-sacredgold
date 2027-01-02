@@ -1,0 +1,105 @@
+# SAC-9351: a left click on the ground while the Seraphim of a new game strikes a goblin warrior. Five tries, the ground
+# click 150 to 750 ms after the click on the foe, then two with the button held down on the foe while the pointer slides
+# onto the ground. stroke.txt and stroke-held.txt has every blow, try-<ms>.txt one line per frame with the
+# hero's place and his action / phase (a=+0x150/+0x152; 1 walk, 3 melee). Run with --seconds 500.
+move 1000 600
+sleep 30000
+click 512 288
+sleep 3000
+click 215 380
+sleep 2000
+click 600 714
+sleep 60000
+# "OK" (The Dream), then "No more Tips": no window is in the way after that.
+click 370 625
+sleep 3000
+click 628 462
+sleep 3000
+move 1000 600
+sleep 1000
+clock 60
+run Sector51039Init
+tp 3300 2524
+wait 4000
+stats stroke
+# click on the ground 150 ms after the click on the foe
+wait 3000
+aim 76
+wait 100
+trace try-150 150 1
+down
+wait 50
+up
+wait 150
+click 200 520 50
+wait 2000
+# click on the ground 300 ms after the click on the foe
+wait 3000
+aim 76
+wait 100
+trace try-300 150 1
+down
+wait 50
+up
+wait 300
+click 200 520 50
+wait 2000
+# click on the ground 450 ms after the click on the foe
+wait 3000
+aim 76
+wait 100
+trace try-450 150 1
+down
+wait 50
+up
+wait 450
+click 200 520 50
+wait 2000
+# click on the ground 600 ms after the click on the foe
+wait 3000
+aim 76
+wait 100
+trace try-600 150 1
+down
+wait 50
+up
+wait 600
+click 200 520 50
+wait 2000
+# click on the ground 750 ms after the click on the foe
+wait 3000
+aim 76
+wait 100
+trace try-750 150 1
+down
+wait 50
+up
+wait 750
+click 200 520 50
+wait 2000
+stats stroke-held
+# the button stays down on the foe, after 300 ms the pointer slides onto the ground
+wait 3000
+aim 76
+wait 100
+trace held-300 220 1
+down
+wait 300
+move 200 520
+wait 2500
+up
+wait 2000
+# the button stays down on the foe, after 700 ms the pointer slides onto the ground
+wait 3000
+aim 76
+wait 100
+trace held-700 220 1
+down
+wait 700
+move 200 520
+wait 2500
+up
+wait 2000
+stats
+shot end
+quit

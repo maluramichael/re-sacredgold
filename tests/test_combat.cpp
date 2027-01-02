@@ -707,6 +707,31 @@ SACRED_TEST_DATA(combat_hero_kills) {
           "Hase: friedlich, nicht angreifbar");
 }
 
+// The walk order in a stroke (0x52F13D, 0x4EE030; oracle tools/oracle/scenarios/stroke-walk.txt): the stroke ends at
+// once and its hit does not fall.
+SACRED_TEST_DATA(combat_walk_cuts_the_stroke) {
+    Fixture f(game_dir, 5);
+    f.clear_around(1500);
+    game::Combat& cb = f.combat();
+    const uint32_t wolf = f.spawn(512, true, 3);
+    game::CreatureFight* wf = cb.ensure(wolf);
+    check(wf != nullptr, "a wolf beside the hero");
+    if (!wf) return;
+    f.hold(wolf);
+    const int health = wf->health;
+    check(cb.attack_until_dead(wolf), "the hero attacks");
+    for (int i = 0; i < 600 && cb.hero().phase != game::HeroFight::Phase::Strike; ++i) f.step();
+    check(cb.hero().phase == game::HeroFight::Phase::Strike, "the stroke has begun");
+    const double x = f.hero().x, y = f.hero().y;
+    cb.cut_for_walk();
+    check(cb.hero().phase == game::HeroFight::Phase::Idle && cb.hero().target == 0, "stroke and attack are over");
+    const double away = x < f.creature(wolf)->x ? -200 : 200;
+    check(f.s->game().walk_to(x + away, y, 0), "a way from the wolf");
+    f.run(2.0);
+    check(std::fabs(f.hero().x - x) > 100, "the hero has walked");
+    check(wf->health == health, "the wolf was not hit");
+}
+
 // Varianten und Treffer im Takt: eine festgehaltene Kreatur mit viel Leben, nur die Heldin würfelt.
 SACRED_TEST_DATA(combat_variants_and_ticks) {
     Fixture f(game_dir, 11);
