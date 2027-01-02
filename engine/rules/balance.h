@@ -76,6 +76,10 @@ constexpr uint32_t HealingPotion = 0x11F0;  // i32[3]: 120, 200, 300
 constexpr uint32_t PotionDiv = 0x11FC;      // i32, Sechserzeile? (Bronze 1, Niob 5)
 constexpr uint32_t SpellFakBoss = 0x1210, SpellFakChamp = 0x1214;
 constexpr uint32_t LongivityFactor = 0x121C, LongivityCombatFactor = 0x1220;
+constexpr uint32_t ITBonusBigDemon = 0x1224, ITBonusDragon = 0x1228, ITBonusIce = 0x122C, ITBonusUndead = 0x1230;
+constexpr uint32_t ITBonusIce03 = 0x1234, ITBonusLoromir = 0x1238, ITBonusSirithcam = 0x123C;
+constexpr uint32_t ITBonusSwamp02 = 0x1240, ITBonusMedusa = 0x1244, ITBonusGiantSpider = 0x124C;
+constexpr uint32_t ITBonusUnnamed = 0x1248;  // without a name in the original
 constexpr uint32_t ITThrowCountBonusChamp = 0x1250, ITThrowCountBonusBoss = 0x1254;
 constexpr uint32_t ITBonusBoss = 0x1258, ITBonusChamp = 0x125C, SlotProbBonusMerchant = 0x1260;
 constexpr uint32_t TollwutFactor = 0x1268, MPThrowfactor = 0x126C, SchreckenBase = 0x1278;

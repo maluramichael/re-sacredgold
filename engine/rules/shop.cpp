@@ -164,8 +164,7 @@ bool ShopStock::stock(int page, uint32_t type, const LootTables& tables, Random&
     // Gold, Tränke und die Kategorien 28, 26, 30, 31 bleiben, wie sie sind (0x6D9EA1 bis 0x6D9F1F).
     const int c = item.category;
     if (gold_pile(type) || c == cat::Potion || c == cat::Rune || c == cat::Upgrade || c == 30 || c == 31) return false;
-    // Viertes Argument des Itemmachers (0x6D9F69): gewürfelt, aber ungelesen; die Würfe zählen für die Folge.
-    if ((r.next() & 3) == 0 && (r.next() & 3) == 0) r.next();
+    roll_unread_argument(r);
     // Stufe (0x6D9FCF): in einem von zwei Fällen R(floor(0,98 L), floor(1,1 L)), sonst L; unter 1 wird 1, sonst
     // gilt ein zweiter Wurf.
     const int lo = int(double(hero.level) * double(0.98f)), hi = int(double(hero.level) * double(1.1f));

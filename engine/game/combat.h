@@ -546,6 +546,7 @@ private:
     // The weapon in its hand falls to the ground.
     void drop_weapon(Creature& c, const CreatureFight& f);
     void lay_down(const Creature& c, const rules::DropItem& item);
+    bool doll_exists() const;
     uint32_t creature_weapon_profile(const Creature& c) const;
     // Puts the creature into the fight with full health, replacing what was known of it.
     CreatureFight* enlist(const Creature& c, int level, bool champion);

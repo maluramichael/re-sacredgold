@@ -99,6 +99,11 @@ MadeItem make_item(const LootTables& t, Random& r, uint32_t type, int level, Dif
 uint32_t choose_item_type(const LootTables& t, Random& r, int category, int level, int quality, int hero_class,
                           const RequirementInput* wearer = nullptr, int weapon_kind = -1);
 
+// The same with every switch of the original: want_class asks for the hero's class, skip_record_levels passes over the
+// levels of the record.
+uint32_t pick_type(const LootTables& t, Random& r, int category, int level, int quality, int hero_class,
+                   bool want_class, bool skip_record_levels, const RequirementInput* wearer, int weapon_kind = -1);
+
 // Schaden je Art aus Vorlage und Budget (0x5D0280): Rückgabe min/max je Art.
 struct DamageSplit {
     uint16_t min[kDamageKinds] = {};
@@ -112,6 +117,8 @@ DamageSplit roll_template_damage(Random& r, const WeaponModTemplate& t, float bu
 struct DropMemory {
     uint32_t last_rune = 0, last_jewel = 0;
 };
+
+constexpr uint32_t kVoodooDoll = 3140;  // Medusa and the giant 137 leave it, only once in the world
 
 struct DropContext {
     uint32_t creature_type = 0;
@@ -134,16 +141,9 @@ struct DropContext {
     int art_levels = 0;            // Summe der dauerhaften Stufen seiner Kampfkünste
     uint32_t script_item = 0;      // SetDrop für den Typ: je Aufruf statt der gewürfelten Beute
     int script_chance = 0;         // in Prozent
+    bool doll_exists = false;      // a kVoodooDoll lies somewhere or is carried: it comes only once
     std::vector<uint32_t> worn;    // Typen der getragenen Gegenstände (Wahl der Setteile)
 };
-
-// Die Runentypen, aus denen die Beute wählt (Tabelle der Exe 0x9565A0).
-const std::vector<uint32_t>& rune_types();
-
-// Faktor r der Runenchance (0x5598B0): x = Stufe * RunenProLevel der Klasse / (Runen / RuneInventoryFactor +
-// Kunststufen); x^5 bei x > 1 oder Boss und Champion, sonst x^4 mal Gewichtung der Kreaturstufe; in 0,01 bis
-// RuneChanceFactorMax, für Boss und Champion mal RunesPerBoss. Eine Rune kommt bei rand() % 1000 < r * UpgradeDrop.
-float rune_factor(const Balance& b, const DropContext& c);
 
 struct DropItem {
     enum Kind { Item, Gold, Potion, Rune } kind = Item;
@@ -156,6 +156,21 @@ struct DropItem {
     ItemValues values;
     uint32_t name_key = 0;  // 0: the name of the type
 };
+
+// A drop of a fixed type: a unique or a piece of a set raised to the creature's own level, others with their record.
+DropItem forced_item(const LootTables& t, uint32_t type, int creature_level, Difficulty d);
+// The uniques of the family of a type that a hero of this level may wear (0x55B598).
+std::vector<uint32_t> uniques_like(const LootTables& t, uint32_t type, int hero_level);
+// An argument of the item maker that it never reads; its rolls count for what follows (0x6D9F69, 0x5516B0).
+void roll_unread_argument(Random& r);
+
+// Die Runentypen, aus denen die Beute wählt (Tabelle der Exe 0x9565A0).
+const std::vector<uint32_t>& rune_types();
+
+// Faktor r der Runenchance (0x5598B0): x = Stufe * RunenProLevel der Klasse / (Runen / RuneInventoryFactor +
+// Kunststufen); x^5 bei x > 1 oder Boss und Champion, sonst x^4 mal Gewichtung der Kreaturstufe; in 0,01 bis
+// RuneChanceFactorMax, für Boss und Champion mal RunesPerBoss. Eine Rune kommt bei rand() % 1000 < r * UpgradeDrop.
+float rune_factor(const Balance& b, const DropContext& c);
 
 // Zahl der Aufrufe N und Bonus B; Aufruf mit Budget P (350, Boss/Champion * 2, Gier), je Durchgang ein Wurf
 // rand() % 1000 < P, Qualitätsschlüssel, Art (Trank 180, Gold 300, Waffe 330, Rüstung 880 Promille, sonst

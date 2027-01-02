@@ -1424,8 +1424,18 @@ void Combat::reward(Creature& c, const CreatureFight& f, const CreatureRecord& r
         dc.script_item = uint32_t(sd->item);
         dc.script_chance = sd->chance;
     }
+    dc.doll_exists = doll_exists();
     for (const rules::DropItem& d : rules::kill_drops(loot_, random_, dc)) lay_down(c, d);
     pay_experience(c, f, rec, killer);
+}
+
+// The voodoo doll comes once: not while one lies in the world or is carried (0x533E2E, cases 136 and 137).
+bool Combat::doll_exists() const {
+    for (const WorldObject& o : s_.population().objects())
+        if (o.type == int32_t(rules::kVoodooDoll) && !o.gone) return true;
+    const auto& carried = s_.character().inventory().items();
+    return std::any_of(carried.begin(), carried.end(),
+                       [](const auto& entry) { return entry.second.type == rules::kVoodooDoll; });
 }
 
 // Ort: die Kreatur (items.md "On the ground": durch einen Fehler des Originals landet die Beute etwa eine Einheit

@@ -32,6 +32,7 @@ Spieltexte stehen in keiner Datei des Moduls.
 | `item_rules.h/.cpp` | Größe im Raster, Vorlage aus wpmod.bin, Itemstufe, Wert, Kauf/Verkauf, Anforderungen, Ausrüstungsplätze, Hände, Sockel, Gold, Tränke |
 | `inventory.h/.cpp` | `InventoryGrid`: Zellraster, Platzsuche spaltenweise, Ablegen, Entfernen |
 | `item_quality.h/.cpp`, `item_name.h/.cpp` | The quality pass of the item maker and the name it gives |
+| `boss_loot.h/.cpp` | The own loot of the bosses and their treasures |
 | `loot.h/.cpp` | `LootTables` (Kandidaten je Kategorie), `make_item` (Erzeugung aus Vorlage), `roll_drops` (Beute), Qualitätsschlüssel, Itemstufe der Beute, Tränke |
 | `item_sets.h/.cpp` | `SetIndex` aus sets.bin, Zählung getragener Teile, Setbonus-Zeilen (nur Beispiele) |
 | `arts.h/.cpp` | Kampfkünste und Zauber: Regeneration, Verkürzung durch Fertigkeiten, Tempo, Benutzen, Takt, Kombos, NPC-Stufe; die Sätze beider Tabellen (`art_tables.inc`) |
@@ -205,7 +206,28 @@ Vermutet: der Sell-Term 15 L (s + 20) ist GoldXLev 300/20 (OS nennt GoldXLev und
 
 **The name of a made item** (`0x5C3130`, OpenSacred items.md, taken over; `rules/item_name.cpp`): a key of `global.res` from `Gen_`, the quality (`st_` below 5, `kl_` below 9, `mi_` below 13, `gr_`), the element, the word of the family and a digit from 1 to 5 by the number and strength of the bonuses. Without such a text the generic name `EWT_` and the word. Gauntlets and mage's staffs keep the name of their type or take one by their leading element. The key travels with the item, into the save and over the network. Assumption: the class of a creature's weapon without a family comes from the model name in `items.pak`, the original reads its own table of type names.
 
-Vereinfacht oder offen (vermutet): Einzigartige und Setteile (Schlüssel 0 und 1) siehe Abschnitt "Sets"; Bossschalter `0x533E2E`, Schätze `0x5516B0` und der Trank für Wirkung 868 sind nicht umgesetzt.
+**The loot of the bosses** (switch `0x533E2E`, treasure `0x5516B0`, 2027-01-02, read in the program; `rules/boss_loot.cpp`): only for a creature with the mark of a boss, after the rolls for champions and bosses. Each case adds to the bonus B (`Balance.bin` from `0x1224`) and to the calls N, and may leave a treasure or an item of its own.
+
+| Creature type | B | N | Treasure (chance per mille, keys, levels above) or item |
+|---|---|---|---|
+| 52 dragon, 144 god, 348 crab queen | + 60 | + 2 to 3 | 500, 12 to 14, 2 |
+| 53 big demon | + 75 | + 3 to 4 | 750, 12 to 14, 10 |
+| 94 second big demon | + 60 | + 3 to 4 | 250, 12 to 14, 2 |
+| 74 ice, 100 ice 03, 101 Loromir, 102 Sirithcam | + 60 | + 3 to 4 | 500, 12 to 14, 2 |
+| 88 undead dragon, 103 swamp dragon | + 50 | + 3 to 4 | 500, 12 to 14, 2 |
+| 185, 250, 251, 252 demon princes | + 60 | + 2 to 3 | 1000, 12 to 14, 2 |
+| 55 giant spider | + 35 | | |
+| 336 hornet queen, 338 snapper queen | + 50 | + 2 to 3 | |
+| 247 slime worm queen, 354 larva queen | + 25 | + 1 to 2 | |
+| 136 Medusa | + 50 | | the voodoo doll 3140 in one kill of 26, while none exists |
+| 137 giant | | | the same doll |
+| 145 child of the god | bonus of a boss taken back | `WurfAnzahl` | |
+| 182 Anducar | | 0 | a piece of a random set; the sets 33 to 38 stand for the unique of the hero's type (7920 to 7927) |
+| 183 Anducar's demon | | 0 | six treasures (1000, from key 6, 9, 11, 12, 13, 14 to 1 or 2 more, 25) and in 33 of 100 a unique |
+
+A treasure is eight piles of gold (5133) and two rounds: with the chance an item of a random category at the level of the creature, made with a rolled key. After an item the chance halves, without one it doubles, and the keys halve for the second round.
+
+Vereinfacht oder offen (vermutet): Einzigartige und Setteile (Schlüssel 0 und 1) siehe Abschnitt "Sets".
 
 ## Händler
 
@@ -321,7 +343,7 @@ Mehrere Vektoren treffen nur, wenn die Rechnung wie auf dem x87 läuft (Steuerwo
 ## Offene Punkte
 
 - Waffenart → Waffenfertigkeit; Fertigkeit 11 auf Widerstände; Gift-Wert; Leben 204 auf Stufe 5 (OS) nicht erreicht.
-- Bossbeute, Schmied.
+- Schmied.
 - Rest der Setwirkungen (Abschnitt Sets); Handkorrekturen `0x4293B0`/`0x429950` außer der Kennung.
 - Mehrspieler-Erfahrung, Gruppenteilung, Reittiere, Pferdewerte (HorseData), Itemwirkungen von Schlag und Tötung (Abschnitt Sets, "Item bonuses").
 - Klassen aus Modellnamen (Typwahl).

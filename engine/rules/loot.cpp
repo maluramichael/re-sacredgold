@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "gamedata/gamedata.h"
+#include "rules/boss_loot.h"
 #include "rules/character.h"
 #include "rules/combat.h"
 #include "rules/item_name.h"
@@ -222,13 +223,17 @@ uint32_t roll_set_piece(const LootTables& t, Random& r, int hero_class, int hero
     return hero_level > 4 * level / 5 ? type : 0;
 }
 
-uint32_t roll_unique(const LootTables& t, Random& r, uint32_t chosen_type, int hero_level) {
-    const GameData& g = t.data();
-    const WeaponModTemplate* tm = find_template_for_item(g.wpmod, g.weapons, chosen_type);
-    if (!tm) return 0;
+std::vector<uint32_t> uniques_like(const LootTables& t, uint32_t type, int hero_level) {
     std::vector<uint32_t> ok;
+    const WeaponModTemplate* tm = find_template_for_item(t.data().wpmod, t.data().weapons, type);
+    if (!tm) return ok;
     for (const UniqueCandidate& u : t.uniques())
         if (u.family == int(tm->words[38]) && u.required_level <= hero_level) ok.push_back(u.type);
+    return ok;
+}
+
+uint32_t roll_unique(const LootTables& t, Random& r, uint32_t chosen_type, int hero_level) {
+    const std::vector<uint32_t> ok = uniques_like(t, chosen_type, hero_level);
     if (ok.empty() || r.below(100) >= 30) return 0;
     return ok.size() == 1 ? ok[0] : ok[size_t(r.below(int(ok.size())))];
 }
@@ -494,9 +499,11 @@ bool wearable(const LootTables& t, int category, uint32_t type, const Requiremen
     return check_requirements(w->values, who) == RequirementResult::Ok;
 }
 
+}  // namespace
+
 // want_class und skip_record_levels hat der Aufrufer schon gewürfelt (0x55A54C..0x55A6C6, 0x55A70A..0x55A754).
 uint32_t pick_type(const LootTables& t, Random& r, int category, int level, int quality, int hero_class,
-                   bool want_class, bool skip_record_levels, const RequirementInput* wearer, int weapon_kind = -1) {
+                   bool want_class, bool skip_record_levels, const RequirementInput* wearer, int weapon_kind) {
     std::vector<uint32_t> ok;
     const uint32_t bit = hero_class_bit(hero_class);
     // level ist die Stufe der toten Kreatur: Wort 39 höchstens die bei 28 gehaltene Stufe plus Zittern und höchstens
@@ -530,6 +537,8 @@ uint32_t pick_type(const LootTables& t, Random& r, int category, int level, int 
     return type;
 }
 
+namespace {
+
 // Trank oder Rune: nicht weiter gemacht, mit dem Wertesatz ihres Typs.
 DropItem plain_item(const LootTables& t, DropItem::Kind kind, uint32_t type, int category) {
     DropItem d;
@@ -548,6 +557,21 @@ DropItem plain_item(const LootTables& t, DropItem::Kind kind, uint32_t type, int
 uint32_t choose_item_type(const LootTables& t, Random& r, int category, int level, int quality, int hero_class,
                           const RequirementInput* wearer, int weapon_kind) {
     return pick_type(t, r, category, level, quality, hero_class, hero_class != 0, false, wearer, weapon_kind);
+}
+
+DropItem forced_item(const LootTables& t, uint32_t type, int creature_level, Difficulty d) {
+    const GameData& g = t.data();
+    DropItem item = plain_item(t, DropItem::Item, type, type < g.items.size() ? g.items[type].category() : 0);
+    if (t.sets().set_of(type) || (item.values.flags & 0xF0000u) == 0xF0000u) {
+        const DifficultyRules dr = difficulty_rules(t.balance(), d);
+        item.values = raised_item(t, type, drop_lo_level(creature_level, dr.off_level_proz, dr.base_off_level), d);
+        item.level = item.values.level;
+    }
+    return item;
+}
+
+void roll_unread_argument(Random& r) {
+    if ((r.next() & 3) == 0 && (r.next() & 3) == 0) r.next();
 }
 
 const std::vector<uint32_t>& rune_types() {
@@ -592,6 +616,7 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
     if (c.boss) {
         bonus += b.i(bal::ITBonusBoss);
         if (!too_weak) n += r.roll(1, b.i(bal::ITThrowCountBonusBoss));
+        roll_boss_loot(t, r, c, n, bonus, out);
     }
     if (c.player_kill) {
         bonus = static_cast<int>(float(bonus) + 0.5f * survival_curve(c.fight_minutes));
@@ -607,16 +632,7 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
         if (c.script_item && r.below(100) + 1 <= c.script_chance) {
             const GameData& g = t.data();
             if (c.script_item < g.items.size()) {
-                for (; p > 0; p -= 1000) {
-                    DropItem forced =
-                        plain_item(t, DropItem::Item, c.script_item, g.items[size_t(c.script_item)].category());
-                    // Ein erzwungener Einzigartiger oder ein Setteil kommt angehoben.
-                    if (t.sets().set_of(c.script_item) || (forced.values.flags & 0xF0000u) == 0xF0000u)
-                        forced.values = raised_item(
-                            t, c.script_item, drop_lo_level(c.creature_level, dr.off_level_proz, dr.base_off_level),
-                            c.difficulty);
-                    out.push_back(forced);
-                }
+                for (; p > 0; p -= 1000) out.push_back(forced_item(t, c.script_item, c.creature_level, c.difficulty));
             }
         }
         while (p > 0) {
@@ -710,6 +726,7 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
                 out.push_back(d);
                 continue;
             }
+            roll_unread_argument(r);
             const int level = drop_item_level(r, key, c.creature_level, dr.off_level_proz, dr.base_off_level);
             d.type = type;
             d.category = category;
