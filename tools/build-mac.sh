@@ -10,7 +10,7 @@
 # pkgconf baut es auch, das Spiel überspringt dann die Filme.
 set -eu
 cd "$(dirname "$0")/.."
-root=.
+root=$(pwd)
 build="$root/.local/build-mac"
 bin="$root/.local/bin-mac"
 cmake -S "$root" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$bin" \
