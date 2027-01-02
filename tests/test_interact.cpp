@@ -282,6 +282,53 @@ SACRED_TEST_DATA(interact_cave) {
 }
 
 // Haustür in 50,40 (Seraphim-Start): Sector50040Init legt den Auslöser 740 geschlossen an und patcht (3256, 2578),
+SACRED_TEST_DATA(interact_deferred_unlock) {
+    Play p(game_dir, 1);
+    p.step(0.1);
+    p.close_windows(8);
+    check(p.s->interpreter().run_function("rg24_goodie1"), "set up the quest giver");
+    const auto* start = p.creature_named("res:17549");
+    if (!start) {
+        check(false, "quest giver missing");
+        return;
+    }
+    const game::CellPos town{start->cell_x() + 1, start->cell_y(), 0};
+    const auto giver_id = start->id;
+    p.s->game().place_hero(town);
+    p.step(0.5);
+    check(p.in->talk_now(giver_id), "ask for the quest");
+    p.step(0.2);
+    p.close_windows(4);
+    check(p.s->interpreter().quest_flags(2411) & script::kQuestEntered, "quest 2411 accepted");
+    check(!p.object_at(5700, 2487, 6058), "the quest starts before the door exists");
+    const auto saved = interact::save_game(*p.s, *p.in);
+    Play q(game_dir, 1);
+    std::string error;
+    check(interact::load_game(*q.s, *q.in, ByteView(saved.data(), saved.size()), &error), error);
+    script::Record state;
+    state.op = 2;
+    state.operands.resize(2);
+    state.operands[0].tag = 1;
+    state.operands[0].s = "R24NQ11_T\xFCr";
+    state.operands[1].tag = 6;
+    q.in->hook_world_record(state, {});  // the first request must survive a second one
+    q.s->combat().set_hero_protected(true);
+    q.s->game().place_hero(game::CellPos{2485, 6057, 0});
+    q.step(1.0);
+    const auto* door = q.object_at(5700, 2487, 6058);
+    check(door && door->trigger == "519" && q.in->use_now(door->id), "open the unlocked quest door");
+    const auto* item = q.object_at(4099, 2485, 6063);
+    check(item && q.in->use_now(item->id), "take the quest item");
+    q.step(0.5);
+    q.s->game().place_hero(town);
+    q.step(1.0);
+    const auto* giver = q.creature_named("res:17549");
+    check(giver && q.in->talk_now(giver->id), "return to the quest giver");
+    q.step(0.2);
+    q.close_windows(4);
+    check(q.s->interpreter().quest_flags(2411) & script::kQuestFinished, "quest 2411 finished");
+}
+
 // Sector50040Enter setzt die Tür 5672 mit diesem Auslöser.
 SACRED_TEST_DATA(interact_door) {
     Play p(game_dir, 1);

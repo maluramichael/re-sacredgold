@@ -37,6 +37,7 @@ NetScript_WalkerJumpTable 0x4784C0 l
 NetScript_CreateNPC 0x482510 f
 NetScript_CreateObj 0x485C10 f
 NetScript_CreateObjGiveToHero 0x4866D0 l
+NetScript_SetObjState 0x48AE90 f
 NetScript_SetNPCState 0x48BB40 f
 NetScript_StartPosition 0x491B30 f
 NetScript_SetHP 0x48E280 f

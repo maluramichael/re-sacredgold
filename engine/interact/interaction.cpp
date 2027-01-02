@@ -381,53 +381,50 @@ int Interaction::hook_condition(const Operand& op, const CallContext&) {
 
 void Interaction::hook_object_placed(uint32_t object_id, const std::string& name, const std::string& function,
                                      bool quest_item) {
-    if (game::WorldObject* o = object(object_id)) adopt_item(*o, name, function, quest_item);
+    game::WorldObject* o = object(object_id);
+    if (!o) return;
+    const auto pending = pending_objects_.find(lower(name));
+    if (pending != pending_objects_.end()) {
+        apply_object_state(*o, pending->second);
+        pending_objects_.erase(pending);
+    }
+    adopt_item(*o, name, function, quest_item);
 }
 
 void Interaction::hook_remove_object(const std::string& name) {
     held_.erase(lower(name));
 }
 
+void Interaction::apply_object_state(game::WorldObject& o, ObjectState state) {
+    const std::string& trigger = o.trigger.empty() ? o.name : o.trigger;
+    if (state.lock) triggers_.set_barred(trigger, state.lock == 0x06);
+    if (!state.motion) return;
+    const bool open = state.motion == 0x0F;
+    triggers_.ensure(trigger);
+    triggers_.set_open(trigger, open);
+    o.pose = open ? 170 : 171;
+    o.pose_time = s_.time();
+}
+
 void Interaction::set_object_state(const Record& r) {
-    // SetObjState (2, 0x48AE90): Objekt nach Namen, sein Auslöser: 06 sperren, 07 entsperren, 0F öffnen,
-    // 10 schließen; öffnen und schließen spielen die Bewegung 170 oder 171 (docs/re/containers.md).
     const Operand* n = r.find(0x01);
-    if (!n) return;
+    if (!n || n->s.empty()) return;
     game::WorldObject* o = s_.population().find_object(n->s);
-    const std::string trig = o && !o->trigger.empty() ? o->trigger : n->s;
+    ObjectState state;
     for (const Operand& op : r.operands) {
-        switch (op.tag) {
-            case 0x06:
-                triggers_.set_barred(trig, true);
-                break;
-            case 0x07:
-                triggers_.set_barred(trig, false);
-                break;
-            case 0x0F:
-                triggers_.ensure(trig);
-                triggers_.set_open(trig, true);
-                if (o) {
-                    o->pose = 170;
-                    o->pose_time = s_.time();
-                }
-                break;
-            case 0x10:
-                triggers_.ensure(trig);
-                triggers_.set_open(trig, false);
-                if (o) {
-                    o->pose = 171;
-                    o->pose_time = s_.time();
-                }
-                break;
-            case game::kForgeSignal:  // an element of the forge's ritual (game/forge.h)
-                if (o && game::is_forge_element(o->type) && o->pose < game::kForgeSignalled) {
-                    o->pose = game::forge_signalled_pose(s_.time() - o->pose_time);
-                    o->pose_time = s_.time();
-                }
-                break;
-            default:
-                break;
+        if (op.tag == 0x06 || op.tag == 0x07) state.lock = op.tag;
+        if (op.tag == 0x0F || op.tag == 0x10) state.motion = op.tag;
+        if (op.tag == game::kForgeSignal && o && game::is_forge_element(o->type) && o->pose < game::kForgeSignalled) {
+            o->pose = game::forge_signalled_pose(s_.time() - o->pose_time);
+            o->pose_time = s_.time();
         }
+    }
+    if (!state.lock && !state.motion) return;
+    if (o) {
+        apply_object_state(*o, state);
+    } else if (n->s.size() < 64) {
+        // SetObjState 0x48B966 keeps the first request until CreateObj 0x486BAB consumes it.
+        pending_objects_.emplace(lower(n->s), state);
     }
 }
 

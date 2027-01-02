@@ -27,6 +27,7 @@ struct InteractionSaver {
         std::vector<QuestItem> quest_items;
         int next_order = 0;
         int32_t active_main = 0;
+        std::map<std::string, Interaction::ObjectState> pending_objects;
         std::vector<ScriptTrigger> triggers;
         std::vector<std::pair<uint64_t, uint32_t>> trigger_cells;
         std::map<int, std::vector<TriggerBox>> boxes;
@@ -36,6 +37,8 @@ struct InteractionSaver {
 
     static void write(game::SaveWriter& w, const Interaction& in);
     static Stage read(game::SaveReader& r);
+    static void save_pending(const Interaction& in, std::vector<game::SaveSection>& extra);
+    static void read_pending(Stage& st, ByteView data);
     static void apply(Interaction& in, Stage st);
     static void reset(Interaction& in);  // Flüchtiges
     static void forget_gold(Interaction& in) { in.last_gold_ = in.s_.host().gold(); }
@@ -167,6 +170,36 @@ void InteractionSaver::write(game::SaveWriter& w, const Interaction& in) {
     }
     // Fünfter Anhang (Karte 3705): die aktive Hauptquest (ActivateQuest).
     w.i32(in.journal_.active_main_);
+}
+
+constexpr uint32_t kObjectStateTag = game::save_tag('O', 'B', 'J', 'S');
+
+void InteractionSaver::save_pending(const Interaction& in, std::vector<game::SaveSection>& extra) {
+    if (in.pending_objects_.empty()) return;
+    game::SaveWriter w;
+    w.count(in.pending_objects_.size());
+    for (const auto& entry : in.pending_objects_) {
+        w.str(entry.first);
+        w.u8(entry.second.lock);
+        w.u8(entry.second.motion);
+    }
+    extra.push_back({kObjectStateTag, w.take()});
+}
+
+void InteractionSaver::read_pending(Stage& st, ByteView data) {
+    const ByteView body = game::find_save_section(data, kObjectStateTag);
+    if (!body.data) return;
+    game::SaveReader r(body);
+    const size_t count = r.count(7);
+    for (size_t i = 0; i < count; ++i) {
+        const std::string name = r.str();
+        const uint8_t lock = r.u8(), motion = r.u8();
+        if (name.empty() || name.size() >= 64 || (!lock && !motion) || (lock && lock != 6 && lock != 7) ||
+            (motion && motion != 0x0F && motion != 0x10) ||
+            !st.pending_objects.emplace(name, Interaction::ObjectState{lock, motion}).second)
+            bad("Invalid pending object state");
+    }
+    r.expect_end();
 }
 
 InteractionSaver::Stage InteractionSaver::read(game::SaveReader& r) {
@@ -330,6 +363,7 @@ void InteractionSaver::apply(Interaction& in, Stage st) {
     in.journal_.next_order_ = st.next_order;
     in.journal_.active_main_ = st.active_main;
 
+    in.pending_objects_ = std::move(st.pending_objects);
     TriggerSet& t = in.triggers_;
     t.triggers_ = std::move(st.triggers);
     t.by_name_.clear();
@@ -501,6 +535,7 @@ void apply_items(game::GameSession& s, Interaction& in, ItemStage st) {
 std::vector<uint8_t> save_game(const game::GameSession& s, const Interaction& in) {
     std::vector<game::SaveSection> extra = {save_interaction(in), save_trade(s, in), save_items(s, in),
                                             s.horses().save()};
+    InteractionSaver::save_pending(in, extra);
     if (s.cheated()) extra.push_back(game::cheat_mark_section());  // freiwillig: nur Stände mit Cheat tragen ihn
     if (!s.achievements().empty()) extra.push_back(s.achievements().section());  // freiwillig: nur mit Zählern
     return game::save_session(s, extra);
@@ -514,6 +549,7 @@ bool load_game(game::GameSession& s, Interaction& in, ByteView data, std::string
         if (have) {
             game::SaveReader r(body);
             st = InteractionSaver::read(r);
+            InteractionSaver::read_pending(st, data);
             r.expect_end();
         }
         TradeStage trade = read_trade(game::find_save_section(data, kTradeSaveTag));

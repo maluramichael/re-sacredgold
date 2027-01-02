@@ -402,6 +402,11 @@ private:
     const rules::LootTables& loot();
 
     game::GameSession& s_;
+    struct ObjectState {
+        uint8_t lock = 0, motion = 0;  // SetObjState tags, zero leaves that part alone
+    };
+    void apply_object_state(game::WorldObject& object, ObjectState state);
+    std::map<std::string, ObjectState> pending_objects_;
     TriggerSet triggers_;
     QuestJournal journal_;
     ItemBag bag_;
