@@ -333,7 +333,7 @@ void CreatureSpells::release_weapon_art(const CreatureCast& cast, const Creature
                 const rules::DifficultyRules dr = rules::difficulty_rules(c_.balance(), c_.difficulty());
                 const int item = rules::bronze_level(m.level, dr.off_level_proz, dr.base_off_level);
                 rules::CombatBlock thing;
-                thrown_damage(thing, rules::make_item(c_.loot_, c_.random(), kDagger, item, c_.difficulty()).values);
+                thrown_damage(thing, rules::make_item(c_.loot_, c_.random(), kDagger, item, c_.difficulty(), 0).values);
                 std::copy_n(std::begin(thing.damage_min), 4, std::begin(m.thing_low));
                 std::copy_n(std::begin(thing.damage_max), 4, std::begin(m.thing_high));
             }

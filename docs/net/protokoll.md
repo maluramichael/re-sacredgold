@@ -4,7 +4,7 @@ Teil von [module-net.md](../module-net.md).
 
 ## Protokoll
 
-Zwei Protokolle teilen sich einen UDP-Port, unterschieden an den ersten vier Bytes: `RSGN` (Spiel) und `RSGM` (Master). Alle Zahlen little-endian, Datagramme höchstens 1.200 Byte, nur IPv4. Version 1 (`kProtocolVersion`); Pakete anderer Version werden verworfen. Dazu `kEngineNetVersion` (4): Stand der Spielregeln im Netz, muss bei Host und Spieler gleich sein.
+Zwei Protokolle teilen sich einen UDP-Port, unterschieden an den ersten vier Bytes: `RSGN` (Spiel) und `RSGM` (Master). Alle Zahlen little-endian, Datagramme höchstens 1.200 Byte, nur IPv4. Version 1 (`kProtocolVersion`); Pakete anderer Version werden verworfen. Dazu `kEngineNetVersion` (7): Stand der Spielregeln im Netz, muss bei Host und Spieler gleich sein.
 
 ### Spiel (`RSGN`)
 

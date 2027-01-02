@@ -346,7 +346,14 @@ bool Interaction::reward(int flags, int value, int step) {
     }
     // Stufe: zwischen Heldenstufe und 1,05 mal, höchstens die niedrigste Stufe des Sektors (sonst 1).
     const int made = std::min(rnd.roll(level, std::max(level, level * 105 / 100)), std::max(1, lowest));
-    const LootItem item = make_loot_item(loot(), rnd, type, made, rules::Difficulty(difficulty));
+    // The key is rolled like that of a drop, by the step and the difficulty, at most 14 (0x4AD46E..0x4AD5CB).
+    static const int kItem[6] = {50, 100, 80, 200, 500, 800};
+    static const float kItemFactor[5] = {1.0f, 1.4f, 1.9f, 2.9f, 4.2f};
+    const float worth = float(kItem[step]);
+    const int bonus = int(worth * kItemFactor[difficulty] * 0.1f);
+    const int key = rules::roll_quality_key(loot().balance(), rnd, bonus, worth * 0.0025f);
+    const LootItem item =
+        make_loot_item(loot(), rnd, type, made, rules::Difficulty(difficulty), rules::maker_key(key, 14));
     // 40 Einheiten vor dem Helden, liegend (0x450680).
     const double l = std::hypot(h.dir_x, h.dir_y);
     double px = h.x + (l > 1e-6 ? h.dir_x / l : 1.0) * kRewardAhead;

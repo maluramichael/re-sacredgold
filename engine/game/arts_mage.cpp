@@ -405,7 +405,9 @@ void HeroArts::disarm_roll(uint32_t id, int level) {
     w.item = make_inventory_item(g, type);
     const rules::DifficultyRules dr = rules::difficulty_rules(c_.balance(), c_.difficulty_);
     const int bronze = rules::bronze_level(own, dr.off_level_proz, dr.base_off_level);
-    w.item.values = rules::make_item(c_.loot_, c_.random(), type, bronze, c_.difficulty_).values;
+    const rules::MadeItem made = rules::make_item(c_.loot_, c_.random(), type, bronze, c_.difficulty_, 0);
+    w.item.values = made.values;
+    w.item.name_key = made.name_key;
     // ponytail: the item lies where its throw would end (about a second at up to 100 a second), without the flight.
     w.x = cr->x + double(c_.random().next() % 201 - 100);
     w.y = cr->y + double(c_.random().next() % 201 - 100);

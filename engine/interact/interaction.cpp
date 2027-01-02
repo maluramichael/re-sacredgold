@@ -806,6 +806,8 @@ bool Interaction::open_container(game::WorldObject& o) {
     cc.y = o.has_point ? o.py : o.y;
     cc.chest_id = o.id;
     cc.difficulty = rules::Difficulty(std::min(4, std::max(0, s_.config().hero.difficulty)));
+    cc.luck = s_.character().block().luck;
+    if (s_.has_combat()) cc.fight_minutes = s_.combat().hero().survival_minutes();
     rules::Random r(chest_seed(cc));
     std::vector<LootItem> all;
     for (FillOrder ord : orders_) {
@@ -1130,6 +1132,7 @@ void Interaction::update(double dt) {
             li.level = d.item.level;
             li.made = d.item.kind == rules::DropItem::Item;
             li.values = d.item.values;
+            li.name_key = d.item.name_key;
             drop_loot({li}, d.x, d.y, d.floor);
         }
     }

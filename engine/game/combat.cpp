@@ -341,7 +341,7 @@ uint32_t Combat::creature_weapon_profile(const Creature& c) const {
 }
 
 // Die Gegenstände eines CreateNPC macht das Original beim Erzeugen auf der Stufe der Kreatur (auf Bronze-Maßstab,
-// 0x5522D0) mit zwei Würfen rand() & 3 vor dem Macher (selbst gelesen, 0x484995..0x4849EA; einer ist der
+// 0x5522D0) mit zwei Würfen rand() & 3 vor dem Macher (selbst gelesen, 0x484995..0x4849EA; der zweite ist der
 // Qualitätsschlüssel). Hier wie die Stufe beim ersten Kampfkontakt.
 void Combat::make_creature_block(const Creature& c, const CreatureRecord& rec, CreatureFight& f, bool champion) {
     const GameData& g = s_.data();
@@ -349,10 +349,10 @@ void Combat::make_creature_block(const Creature& c, const CreatureRecord& rec, C
     std::vector<ItemValues> made;
     for (const int32_t t : c.equipment) {
         if (t <= 0 || !g.weapons.find(uint32_t(t))) continue;
-        random_.next();
-        random_.next();
+        random_.next();  // an argument the maker never reads
+        const int key = random_.next() & 3;
         const int level = rules::bronze_level(f.level, dr.off_level_proz, dr.base_off_level);
-        made.push_back(rules::make_item(loot_, random_, uint32_t(t), level, difficulty_).values);
+        made.push_back(rules::make_item(loot_, random_, uint32_t(t), level, difficulty_, key).values);
     }
     CreatureRecord own = rec;  // SetCV: eigene Grundwerte der Kreatur
     const auto& changed = s_.host().item_scripts().base_values;
@@ -1451,7 +1451,9 @@ void Combat::drop_weapon(Creature& c, const CreatureFight& f) {
     item.type = type;
     item.category = item.rolled_category = rules::cat::Weapon;
     item.level = rules::bronze_level(f.level, dr.off_level_proz, dr.base_off_level);
-    item.values = rules::make_item(loot_, random_, type, item.level, difficulty_).values;
+    const rules::MadeItem made = rules::make_item(loot_, random_, type, item.level, difficulty_, 0);
+    item.values = made.values;
+    item.name_key = made.name_key;
     lay_down(c, item);
     c.equipment.erase(std::remove(c.equipment.begin(), c.equipment.end(), int32_t(type)), c.equipment.end());
     refresh_block(c.id);

@@ -150,7 +150,7 @@ void ShopStock::clear() {
     next_id_ = 1;
 }
 
-bool ShopStock::stock(int page, uint32_t type, const LootTables& tables, Random& r, const ShopHero& hero) {
+bool ShopStock::stock(int page, uint32_t type, const LootTables& tables, Random& r, const ShopHero& hero, int key) {
     if (!type) return false;
     ShopItem item;
     item.type = type;
@@ -171,8 +171,9 @@ bool ShopStock::stock(int page, uint32_t type, const LootTables& tables, Random&
     const int lo = int(double(hero.level) * double(0.98f)), hi = int(double(hero.level) * double(1.1f));
     const auto level = [&] { return coin(r) ? r.roll(lo, hi) : hero.level; };
     const int level_used = level() < 1 ? 1 : level();
-    const MadeItem made = make_item(tables, r, type, level_used, hero.difficulty, true);
+    const MadeItem made = make_item(tables, r, type, level_used, hero.difficulty, key, true);
     pages_[page].items.back().values = made.values;
+    pages_[page].items.back().name_key = made.name_key;
     return true;
 }
 
@@ -205,8 +206,7 @@ void ShopStock::best_weapon(int page, const LootTables& tables, Random& r, const
             continue;
         }
         if (!type) return;
-        r.roll(keys.first, keys.second);  // Schlüssel des Itemmachers (Qualitätsdurchgang nicht nachgebaut)
-        stock(page, type, tables, r, hero);
+        stock(page, type, tables, r, hero, r.roll(keys.first, keys.second));
         return;
     }
 }
@@ -239,7 +239,7 @@ void ShopStock::fill(int page, int tries, const LootTables& tables, Random& r, c
         const int item_level = int(unit(r) * double(top - level) + double(level));
         const uint32_t type = choose_item_type(tables, r, category, item_level, key, klass, &who);
         if (gold_pile(type) || (type && holds_type(pages_[page], type))) continue;
-        if (!stock(page, type, tables, r, hero)) ++failed;
+        if (!stock(page, type, tables, r, hero, key)) ++failed;
     }
 }
 
@@ -260,7 +260,7 @@ void ShopStock::potions(int page, const LootTables& tables, Random& r, const Sho
                                     [](const ShopItem& i) { return i.category == cat::Potion; });
     if (have >= kPotionsWanted) return;
     const int more = int(unit(r) * 12.0 + 4.0);
-    for (int i = 0; i < more; ++i) stock(page, roll_potion(r, hero.difficulty, 2), tables, r, hero);
+    for (int i = 0; i < more; ++i) stock(page, roll_potion(r, hero.difficulty, 2), tables, r, hero, 0);
 }
 
 void ShopStock::visit(uint64_t key, int merchant_level, const LootTables& tables, Random& r, const ShopHero& hero) {

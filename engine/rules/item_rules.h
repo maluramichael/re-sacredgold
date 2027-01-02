@@ -50,6 +50,9 @@ int required_level_for(int item_level);
 // nachgebaut (zählen wie "der Rest").
 uint32_t item_worth(const Balance& b, const ItemValues& v, int category, Difficulty d = Difficulty::Bronze);
 
+// 1 / 1.33 and so on: what a bonus of a harder difficulty counts.
+float difficulty_divisor(Difficulty d);
+
 // Handel (0x43C350): k = 1 - (1 + t)^-e, t = 1 / Handelsstufe (10 ohne Fertigkeit), e = -ln 0,9 / ln 1,5.
 // Kauf floor((1 + k) B); Verkauf S = floor((1 - k) B), M = GoldX2Lev (10 C / (L + 9)) L^2 / 15 + GoldXLev L (s + 20),
 // Preis floor(S M / (S + M)).

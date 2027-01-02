@@ -94,7 +94,7 @@ public:
 private:
     // Gegenstand eines Typs wie 0x6D9DE0 anlegen; true nur, wenn der Itemmacher ihn gemacht hat (sonst zählt der
     // Versuch als vergeblich, auch wenn der Gegenstand liegt).
-    bool stock(int page, uint32_t type, const LootTables& tables, Random& r, const ShopHero& hero);
+    bool stock(int page, uint32_t type, const LootTables& tables, Random& r, const ShopHero& hero, int key);
     void best_weapon(int page, const LootTables& tables, Random& r, const ShopHero& hero, std::pair<int, int> keys);
     int thin(int page, Random& r);
     void potions(int page, const LootTables& tables, Random& r, const ShopHero& hero);

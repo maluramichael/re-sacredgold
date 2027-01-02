@@ -43,7 +43,7 @@ Belegt (`interact_cave`): Der Eingang der Höhle bei den Elfenstarts ist ein Bil
 - Inhalt aus den FillChest-Datensätzen (78) der Funktion: Regeln im Kopf von `chest_fill.h` (Wert 53, Lauf der Gegenstände mit BalanceSpawnItem 107, Gold nach GoldProLevel, Bücher 86, genannte Typen 02, Zufallsgegenstände 57), Zufall gesät mit Heldentyp, Heldenkennung, Erfahrung, Lage und Kennung des Behälters.
 - Wurf: jeder Gegenstand landet beim Helden ±R(20, 50) je Achse, auf einer Zelle, die der Held nicht betreten darf, beim Helden selbst. Ohne Flugbahn (vermutet unkritisch).
 - Belegt: die Truhe am Start der Waldelfe (3434, 2695) ist zu (TriggerPatch), ein Klick schickt die Heldin hin, die Truhe öffnet sich (Bewegung 170) und wirft genau die zwei Typen ihrer Funktion (5418 und 7907, wie das Original bei der Seraphim seine zwei Typen warf); beide aufgehoben landen in der Ablage. Das Fass 5207 der Seraphim (3225, 2522) mit Wert 350 gibt Gold.
-- Vermutet: Kategorieprüfungen mit neuem Wurf je Stufe, Typwahl gleichverteilt unter den Beute-Kandidaten bis zur Stufe, Erzeugung auf der Heldenstufe über `rules::make_item` (statt des Erzeugers der Behälter `0x5D57C0` mit Qualitätsschlüssel und Sektorgrenzen), keine Runenersetzung, Schreine und Gräber erwecken keine Kreatur.
+- Vermutet: Kategorieprüfungen mit neuem Wurf je Stufe, Typwahl gleichverteilt unter den Beute-Kandidaten bis zur Stufe, Erzeugung auf der Heldenstufe über `rules::make_item` (Qualitätsschlüssel wie der Erzeuger der Behälter `0x5D57C0`, dessen Sektorgrenzen fehlen), keine Runenersetzung, Schreine und Gräber erwecken keine Kreatur.
 
 ### Gegenstände am Boden (06.12.2026, Karte 3416)
 

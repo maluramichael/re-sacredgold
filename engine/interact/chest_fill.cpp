@@ -76,7 +76,8 @@ uint32_t chest_seed(const ChestContext& c) {
            c.chest_id;
 }
 
-LootItem make_loot_item(const rules::LootTables& t, rules::Random& r, uint32_t type, int level, rules::Difficulty d) {
+LootItem make_loot_item(const rules::LootTables& t, rules::Random& r, uint32_t type, int level, rules::Difficulty d,
+                        int key) {
     const GameData& g = t.data();
     LootItem it;
     it.type = type;
@@ -88,9 +89,10 @@ LootItem make_loot_item(const rules::LootTables& t, rules::Random& r, uint32_t t
         it.gold = int(std::max<uint32_t>(1, it.values.price));  // Haufen als T: sein Preis ist die Menge
         return it;
     }
-    const rules::MadeItem m = rules::make_item(t, r, type, level, d);
+    const rules::MadeItem m = rules::make_item(t, r, type, level, d, key);
     it.made = m.made;
     it.values = m.values;
+    it.name_key = m.name_key;
     it.level = m.make_level;
     return it;
 }
@@ -100,6 +102,12 @@ std::vector<LootItem> fill_chest(const rules::LootTables& t, rules::Random& r, c
     std::vector<LootItem> out;
     const GameData& g = t.data();
     const rules::Balance bal = t.balance();
+    // Everything in a chest is made with a rolled key of at most 11 (0x5D57C0), only the run may ask for 15.
+    const auto make = [&](uint32_t type, int level, bool best = false) {
+        const int key = best ? 15 : rules::maker_key(rules::roll_chest_key(bal, r, c.luck, c.fight_minutes), 11);
+        r.next();  // an argument the maker never reads
+        return make_loot_item(t, r, type, level, c.difficulty, key);
+    };
     int v = o.value;
     if (!o.has_value && o.books == 0 && o.types.empty()) v = c.hero_level * 800;  // Schritt 1
     if (v > 0) {
@@ -113,7 +121,7 @@ std::vector<LootItem> fill_chest(const rules::LootTables& t, rules::Random& r, c
                 const int level = c.hero_level + (r.roll(0, 100) < b.b[3] ? 1 + r.below(2) : 0);
                 const uint32_t type = pick_candidate(t, r, cat, level);
                 if (!type) continue;
-                LootItem it = make_loot_item(t, r, type, level, c.difficulty);
+                LootItem it = make(type, level, o.key15);
                 v -= int(it.values.price) + 8;
                 out.push_back(it);
                 if (v <= 0) {
@@ -141,18 +149,17 @@ std::vector<LootItem> fill_chest(const rules::LootTables& t, rules::Random& r, c
         if (r.below(3) == 0) type = 4613u + uint32_t(r.roll(0, 26));
         if (r.below(91) == 0) type = 5150u + uint32_t(r.roll(0, 10));
         if (type >= g.items.size() || !g.items[type].used) continue;
-        out.push_back(make_loot_item(t, r, type, c.hero_level, c.difficulty));
+        out.push_back(make(type, c.hero_level));
     }
     // Schritt 6: die genannten Typen.
     for (uint32_t type : o.types)
-        if (type > 0 && type < g.items.size() && g.items[type].used)
-            out.push_back(make_loot_item(t, r, type, c.hero_level, c.difficulty));
+        if (type > 0 && type < g.items.size() && g.items[type].used) out.push_back(make(type, c.hero_level));
     // Schritt 7: zufällige Gegenstände.
     for (int i = 0; i < o.random_items; ++i) {
         const int cat = roll_run_category(r, b);
         const int level = (std::max)(1, int(float(r.next()) / 32768.0f * float(c.hero_level - 1) + 1.0f));
         const uint32_t type = pick_candidate(t, r, cat, level);
-        if (type) out.push_back(make_loot_item(t, r, type, level, c.difficulty));
+        if (type) out.push_back(make(type, level));
     }
     return out;
 }

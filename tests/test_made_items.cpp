@@ -50,7 +50,7 @@ SACRED_TEST_DATA(loot_list_bonus_has_an_effect) {
         if (!with_list || t.words[0] == 0) continue;
         Random r(9340);
         for (int i = 0; i < 200; ++i) {
-            const MadeItem m = make_item(lt, r, t.words[0], 20, Difficulty::Bronze);
+            const MadeItem m = make_item(lt, r, t.words[0], 20, Difficulty::Bronze, i % 16);
             made += m.made ? 1 : 0;
             empty += empty_bonuses(m.values);
         }

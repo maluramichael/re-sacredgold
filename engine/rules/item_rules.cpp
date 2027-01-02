@@ -93,12 +93,12 @@ float poly(float c0, float c1, float c2, float x) {
     return c2 * x * x + c1 * x + c0;
 }
 
+}  // namespace
+
 float difficulty_divisor(Difficulty d) {
     static const float k[kDifficulties] = {1.0f, 1.0f / 1.33f, 1.0f / 1.66f, 0.5f, 1.0f / 2.33f};
     return k[int(d)];
 }
-
-}  // namespace
 
 uint32_t item_worth(const Balance& b, const ItemValues& v, int category, Difficulty dd) {
     if (category == cat::Potion) return v.price;

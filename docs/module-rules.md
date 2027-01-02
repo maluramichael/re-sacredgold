@@ -31,6 +31,7 @@ Spieltexte stehen in keiner Datei des Moduls.
 | `combat.h/.cpp` | Grundkurve 0x43EEE0, Trefferchance und -wurf, Schadenswurf, Widerstand, WaffenAll, Schadensgrenze, Fernkampf, Gewichtung, `resolve_strike`, seltene Wirkungen, Kritisch, Gift, Niederschlag, Tempo, Erfahrung für Tötungen, Spawnstufe, Champion |
 | `item_rules.h/.cpp` | Größe im Raster, Vorlage aus wpmod.bin, Itemstufe, Wert, Kauf/Verkauf, Anforderungen, Ausrüstungsplätze, Hände, Sockel, Gold, Tränke |
 | `inventory.h/.cpp` | `InventoryGrid`: Zellraster, Platzsuche spaltenweise, Ablegen, Entfernen |
+| `item_quality.h/.cpp`, `item_name.h/.cpp` | The quality pass of the item maker and the name it gives |
 | `loot.h/.cpp` | `LootTables` (Kandidaten je Kategorie), `make_item` (Erzeugung aus Vorlage), `roll_drops` (Beute), Qualitätsschlüssel, Itemstufe der Beute, Tränke |
 | `item_sets.h/.cpp` | `SetIndex` aus sets.bin, Zählung getragener Teile, Setbonus-Zeilen (nur Beispiele) |
 | `arts.h/.cpp` | Kampfkünste und Zauber: Regeneration, Verkürzung durch Fertigkeiten, Tempo, Benutzen, Takt, Kombos, NPC-Stufe; die Sätze beider Tabellen (`art_tables.inc`) |
@@ -194,7 +195,17 @@ Vermutet: der Sell-Term 15 L (s + 20) ist GoldXLev 300/20 (OS nennt GoldXLev und
 
 **The bonus lists** (`0x5D4CE0`, `0x5E2310`, `0x5E3800`, 2027-01-02, read in the program; `rules/magic_bonus.cpp`): 140 of the 1,010 bonus entries of `wpmod.bin` name a list (word 3) in place of an effect. The program holds 34 of them, compiled in: 1 to 13 skills (600 + number), 14 to 34 combat arts and spells. One element is drawn with `rand() % count`, no roll for a list of one. On an item that every class may use the condition takes the hero type of the art (`0x52DBA0`). The value asks the effect of the entry, not the drawn one: a skill from a list grows by (level + 9) / word 4 like an art, not by word 5 (`0x5D4FE6`). Eight entries name neither an effect nor a list: the original writes a value that nothing reads, here the slot stays empty.
 
-Vereinfacht oder offen (vermutet): Einzigartige und Setteile (Schlüssel 0 und 1) siehe Abschnitt "Sets"; der Qualitätsdurchgang (Verteilung der Bonusstufen, `0x5D2E40`), Klassen aus Modellnamen (`0x440560`), Bossschalter `0x533E2E`, Schätze `0x5516B0` und der Trank für Wirkung 868 sind nicht umgesetzt.
+**The quality pass** (`0x42BF40`, `0x5D2E40`, `0x5D1750`, `0x5D1370`, `0x5D1660`, 2027-01-02, read in the program; `rules/item_quality.cpp`):
+- The maker gets a key from 0 to 15. `Balance.bin` table 3 makes the wanted quality of it: 0 to 7 stay, 8 to 15 give 9, 11, 13, 15, 18, 21, 25, 25. Every caller brings its own key: a drop 16 less its own (16 and 17 give 0, a missing unique or set piece 14), a merchant the one of its trading roll, a creature's gear the second `rand() & 3`, its dropped or thrown weapon 0, a chest one rolled from the weights (`0x5D57C0`, at most 11, 15 where the script says so), a quest's reward one rolled by its step (`0x4AC940`, at most 14).
+- The fresh item has a quality already, from the steps its bonuses are worth. In the shipped data that is above 0 only for a few items besides rings and amulets. Each socket raises it and the cost of a further step by a tenth.
+- Key 0 takes away every bonus but the first slot, on a ring or an amulet that one too. The quality such a ring had stays (an oddity of the original).
+- Below the wanted quality the missing steps are shared out to slots from the second on, a ring, an amulet and the horse's gear put them into one. Each slot draws a kind that the item does not have yet: damage, its multiplier, attack or defence, speed, regeneration, an attribute, an art, a skill or a special effect of the family (`Balance.bin` table 1). A bonus that the steps cannot pay for falls away.
+- What is left over then raises the damage of the item. The quality is written last, at most 14, into the bits 16 to 19 of the flags. It colours the name (from 5 blue, from 12 yellow) and raises the price.
+- Classes: an item without a class is for all. The original first looks for a class in the name of the type (`0x440560`). Of the types that are made and have none in their record this meets only the gladiator's gauntlets, and it leaves those out.
+
+**The name of a made item** (`0x5C3130`, OpenSacred items.md, taken over; `rules/item_name.cpp`): a key of `global.res` from `Gen_`, the quality (`st_` below 5, `kl_` below 9, `mi_` below 13, `gr_`), the element, the word of the family and a digit from 1 to 5 by the number and strength of the bonuses. Without such a text the generic name `EWT_` and the word. Gauntlets and mage's staffs keep the name of their type or take one by their leading element. The key travels with the item, into the save and over the network. Assumption: the class of a creature's weapon without a family comes from the model name in `items.pak`, the original reads its own table of type names.
+
+Vereinfacht oder offen (vermutet): Einzigartige und Setteile (Schlüssel 0 und 1) siehe Abschnitt "Sets"; Bossschalter `0x533E2E`, Schätze `0x5516B0` und der Trank für Wirkung 868 sind nicht umgesetzt.
 
 ## Händler
 
@@ -209,7 +220,7 @@ Vereinfacht oder offen (vermutet): Einzigartige und Setteile (Schlüssel 0 und 1
 - **Preise:** `buy_price` und `sell_price` (siehe "Gegenstände") mit Handelsfertigkeit und Charisma; der Preisweg des Händlers (`0x5DEE60`) übergibt die Fertigkeit 21 an `0x43C350`. Auch die Zeile "Preis" im Rucksack rechnet jetzt damit (dass sie denselben Weg nimmt, ist vermutet). `0x43C350` bekommt dort außerdem einen Gleitkommawert (`0x61DB50`), den die Preisformeln nicht kennen (offen).
 - **Kaufen** prüft erst den Platz im Rucksack, dann das Gold. **Verkaufen** legt den Gegenstand auf die Seite seiner Kategorie (die dritte nimmt auch 28, 7 und 15, `0x6DB4A5`); ohne Platz oder Seite verschwindet er.
 
-Nicht umgesetzt: der Qualitätsdurchgang (der Schlüssel wirkt nur auf die Typwahl), eigene Waren aus `EquipNPC` (`0x6DA1A0`, im Release vermutlich leer), der Wechsel auf die Klassenvariante beim Zeigen. Goldhaufen werden an den Typen 5132 bis 5135 erkannt statt über `0x43AF50` (vermutet gleichwertig). Die Typwahl ist die der Beute (`pick_type`).
+Nicht umgesetzt: eigene Waren aus `EquipNPC` (`0x6DA1A0`, im Release vermutlich leer), der Wechsel auf die Klassenvariante beim Zeigen. Goldhaufen werden an den Typen 5132 bis 5135 erkannt statt über `0x43AF50` (vermutet gleichwertig). Die Typwahl ist die der Beute (`pick_type`).
 
 ## Sets
 
@@ -310,7 +321,7 @@ Mehrere Vektoren treffen nur, wenn die Rechnung wie auf dem x87 läuft (Steuerwo
 ## Offene Punkte
 
 - Waffenart → Waffenfertigkeit; Fertigkeit 11 auf Widerstände; Gift-Wert; Leben 204 auf Stufe 5 (OS) nicht erreicht.
-- Qualitätsdurchgang, Bossbeute, Schmied.
+- Bossbeute, Schmied.
 - Rest der Setwirkungen (Abschnitt Sets); Handkorrekturen `0x4293B0`/`0x429950` außer der Kennung.
 - Mehrspieler-Erfahrung, Gruppenteilung, Reittiere, Pferdewerte (HorseData), Itemwirkungen von Schlag und Tötung (Abschnitt Sets, "Item bonuses").
 - Klassen aus Modellnamen (Typwahl).

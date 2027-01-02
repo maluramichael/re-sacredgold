@@ -6,6 +6,8 @@
 #include "gamedata/gamedata.h"
 #include "rules/character.h"
 #include "rules/combat.h"
+#include "rules/item_name.h"
+#include "rules/item_quality.h"
 #include "rules/item_rules.h"
 #include "rules/item_sets.h"
 #include "rules/magic_bonus.h"
@@ -333,7 +335,8 @@ void roll_template_resist(Random& r, const WeaponModTemplate& t, float f, int16_
 
 // ---- Item-Erzeugung ---------------------------------------------------------------------------------------
 
-MadeItem make_item(const LootTables& tables, Random& r, uint32_t type, int level, Difficulty d, bool merchant) {
+MadeItem make_item(const LootTables& tables, Random& r, uint32_t type, int level, Difficulty d, int key,
+                   bool merchant) {
     const GameData& g = tables.data();
     const Balance b = tables.balance();
     MadeItem out;
@@ -390,14 +393,16 @@ MadeItem make_item(const LootTables& tables, Random& r, uint32_t type, int level
     }
     v.flags |= 0x10000000u | (uint32_t(0x11 + int(d)) << 24);
     roll_magic_bonus(b, r, *tm, item_level, d, v);
-    const std::vector<int> sockets =
-        roll_sockets(b, r, family_max_sockets(b, int(tm->words[38] & 0xFF)), category, d, merchant);
-    for (size_t i = 0; i < sockets.size() && i < 8; ++i) v.sockets[i] = uint8_t(sockets[i]);
+    // Without a class an item is for all. The original asks the name of the type before (0x440560). Of the game's types
+    // without a class in their record it names one only for the gladiator's gauntlets, and those it passes over.
+    if (!(v.flags & kAllHeroesMask)) v.flags |= kAllHeroesMask;
+    roll_quality(b, r, {category, rec ? int(rec->weapon_kind) : 0, d, merchant}, key, v);
     // Stufe und verlangte Stufe aus den Werten (0x5D3AB0), Preis.
     const int est = estimate_item_level(v, int(tm->words[6]));
     v.level = uint8_t(est);
     v.required_level = uint8_t(required_level_for(est));
     v.price = item_worth(b, v, category, d);
+    out.name_key = made_item_name(g, b, r, category, int(tm->words[38]), v);
     out.made = true;
     out.make_level = item_level;
     out.values = v;
@@ -406,20 +411,47 @@ MadeItem make_item(const LootTables& tables, Random& r, uint32_t type, int level
 
 // ---- Beute ------------------------------------------------------------------------------------------------
 
-int roll_quality_key(const Balance& b, Random& r, int bonus, float weighting) {
+namespace {
+
+// The first key whose weights sum up past a roll of 1 to 10,000.
+int roll_weighted_key(const Balance& b, Random& r, float scale, float scale_of_16) {
     const int u = r.roll(1, 10000);
-    const float m = 1.0f + float(std::min(bonus, 700)) / 100.0f;
-    const float g = 10.0f * ((1.0f - 0.15f) * weighting + 0.15f);
     int sum = 0;
     for (int k = 0; k < 18; ++k) {
         uint32_t w = 0;
         for (const BalancePair& p : b.table().quality_weights)
             if (int(p.key) == k) w = p.value;
         // NOLINTNEXTLINE(bugprone-incorrect-roundings): floor(w m g + 0,5) wie die Exe, nie negativ.
-        sum += static_cast<int>(float(w) * (k == 16 ? 1.0f : m) * g + 0.5f);
+        sum += static_cast<int>(float(w) * (k == 16 ? scale_of_16 : scale) + 0.5f);
         if (u < sum) return k;
     }
     return 17;
+}
+
+float throw_factor(float weighting) {
+    return 10.0f * ((1.0f - 0.15f) * weighting + 0.15f);
+}
+
+int luck_bonus(int luck) {
+    return static_cast<int>(std::sqrt(100.0f * float(std::max(0, luck))));
+}
+
+}  // namespace
+
+int roll_quality_key(const Balance& b, Random& r, int bonus, float weighting) {
+    const float m = 1.0f + float(std::min(bonus, 700)) / 100.0f;
+    const float g = throw_factor(weighting);
+    return roll_weighted_key(b, r, m * g, g);
+}
+
+int roll_chest_key(const Balance& b, Random& r, int luck, int fight_minutes) {
+    const int bonus = static_cast<int>(0.5f * survival_curve(fight_minutes) + float(luck_bonus(luck)));
+    const float g = throw_factor(float(bonus));
+    return roll_weighted_key(b, r, g, g);
+}
+
+int maker_key(int drop_key, int most) {
+    return drop_key >= 2 && drop_key <= 15 ? std::min(16 - drop_key, most) : 0;
 }
 
 int drop_lo_level(int creature_level, int off_level_proz, int base_off_level) {
@@ -563,7 +595,7 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
     }
     if (c.player_kill) {
         bonus = static_cast<int>(float(bonus) + 0.5f * survival_curve(c.fight_minutes));
-        bonus = static_cast<int>(float(bonus) + std::sqrt(100.0f * float(std::max(0, c.luck))));
+        bonus += luck_bonus(c.luck);
     }
     const float quality_g = ratio >= b.f(bal::ObereEXPVoll) ? 1.0f : weighting;
     for (int call = 0; call < n; ++call) {
@@ -644,7 +676,7 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
                 want_class = r.below(2) == 0;
             }
             d.rolled_category = category;
-            const int q_type = key >= 2 && key <= 15 ? 16 - key : 0;
+            const int q_type = maker_key(key);
             // Erst der Typ nach der Stufe der Kreatur, dann die Itemstufe nach dem Schlüssel.
             RequirementInput who;
             who.hero_class = c.hero_class;
@@ -683,7 +715,9 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
             d.category = category;
             d.quality_key = key;
             d.level = level;
-            d.values = make_item(t, r, type, level, c.difficulty).values;
+            const MadeItem made = make_item(t, r, type, level, c.difficulty, maker_key(key));
+            d.values = made.values;
+            d.name_key = made.name_key;
             out.push_back(d);
         }
     }

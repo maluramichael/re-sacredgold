@@ -20,8 +20,8 @@
 // Vermutet (eigene Festlegung): jede Kategorieprüfung würfelt neu (mit B[5] = B[4] = 40 gäbe ein einziger Wurf
 // nie Rüstung); die Typwahl nimmt unter den Beute-Kandidaten der Kategorie (rules::LootTables) einen mit
 // Mindeststufe bis zur Stufe, gleichverteilt; die Erzeugung über rules::make_item auf der Heldenstufe statt des
-// Erzeugers der Behälter (0x5D57C0, Schlüssel und Sektorgrenzen fehlen); Runen werden für Helden über Stufe 2
-// nicht ersetzt; Schreine und Gräber erwecken keine Kreatur (Kampfpaket); die Kategorien der 57-Gegenstände
+// Erzeugers der Behälter (0x5D57C0: sein Schlüssel gilt, seine Sektorgrenzen fehlen); Runen werden für Helden über
+// Stufe 2 nicht ersetzt; Schreine und Gräber erwecken keine Kreatur (Kampfpaket); die Kategorien der 57-Gegenstände
 // (Tabelle 0x890B60, nicht gelesen) wie der Lauf.
 #include <cstdint>
 #include <vector>
@@ -54,6 +54,8 @@ struct ChestContext {
     double x = 0, y = 0;  // Lage des Behälters in Welteinheiten
     uint32_t chest_id = 0;
     rules::Difficulty difficulty = rules::Difficulty::Bronze;
+    int luck = 0;           // effect 840
+    int fight_minutes = 0;  // in combat stance since the last death
 };
 
 // Ein Gegenstand des Behälters (auch Gold).
@@ -64,8 +66,8 @@ struct LootItem {
     int level = 0;
     bool made = false;  // über die Vorlage erzeugt
     ItemValues values;
-    // Nur bei Gegenständen aus einem Spielstand des Originals: eigener Name und gesockelte Werte.
-    uint32_t name_key = 0;
+    uint32_t name_key = 0;  // 0: the name of the type
+    // Only of items from a saved game of the original: the values of what sits in the sockets.
     std::vector<ItemValues> socketed;
 };
 
@@ -76,8 +78,9 @@ uint32_t chest_seed(const ChestContext& c);
 // Inhalt aus einem FillChest-Datensatz.
 std::vector<LootItem> fill_chest(const rules::LootTables& t, rules::Random& r, const FillOrder& o,
                                  const SpawnItemBalance& b, const ChestContext& c);
-// Ein Gegenstand eines Typs auf einer Stufe (auch für Skriptgeschenke).
-LootItem make_loot_item(const rules::LootTables& t, rules::Random& r, uint32_t type, int level, rules::Difficulty d);
+// Ein Gegenstand eines Typs auf einer Stufe (auch für Skriptgeschenke); key as in rules::make_item.
+LootItem make_loot_item(const rules::LootTables& t, rules::Random& r, uint32_t type, int level, rules::Difficulty d,
+                        int key);
 bool is_gold_type(uint32_t type);
 
 }  // namespace sacred::interact

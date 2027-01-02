@@ -64,6 +64,7 @@ constexpr uint32_t ObereEXPAnteil = 0x9A4, UnterExpAnteil = 0x9A8, ObereEXPVoll 
 constexpr uint32_t StartLevMulti = 0x9B4;  // i32[6], direkt nach Index
 constexpr uint32_t RareGegen = 0x9D0, RareHeroReiter = 0x9D4, RareDurch = 0x9D8;
 constexpr uint32_t EffectRecords = 0x9DC;  // 74 x f32[6]
+constexpr uint32_t RareSlot = 0x10E4;      // f32[3] bronze, silver, gold socket: 0.1 each
 constexpr uint32_t Multipfeil = 0x10F0, Teambonus = 0x1118, MinLevelFactor = 0x111C;
 constexpr uint32_t RuneInventoryFactor = 0x11A4, RunesPerBoss = 0x11A8, RuneChanceFactorMax = 0x11AC;
 constexpr uint32_t SlotFeasibility = 0x11B0, SlotFeasibility2 = 0x11B4;

@@ -83,12 +83,14 @@ struct MadeItem {
     bool made = false;   // false: Satz unverändert (keine Vorlage, Buch, Rune, Wort 38 = 29)
     int make_level = 0;  // Stufe der Erzeugung (nach Mindeststufe)
     ItemValues values;
+    uint32_t name_key = 0;  // its name by quality, element and bonuses (item_name.h), 0 that of the type
 };
 // Erzeugt den Wertesatz eines Typs auf Stufe level: Schaden und Widerstände nach Budget f = 25 + 2,5 L und
-// Wort 6/7, A und D, Dreiergruppen (Klassen, Fertigkeit), ein magischer Bonus, Sockel, Stufe und Preis.
-// Nicht nachgebaut: Qualitätsdurchgang (Verteilung der Bonusstufen), Klassen aus Modellnamen.
+// Wort 6/7, A und D, Dreiergruppen (Klassen, Fertigkeit), ein magischer Bonus, Sockel, Qualität, Stufe und Preis.
+// key: the quality asked for, 0 (plain) to 15 (item_quality.h); every caller of the original gives its own.
 // merchant: mit dem Händlerbonus auf den ersten Sockel (0x6D9F56).
-MadeItem make_item(const LootTables& t, Random& r, uint32_t type, int level, Difficulty d, bool merchant = false);
+MadeItem make_item(const LootTables& t, Random& r, uint32_t type, int level, Difficulty d, int key,
+                   bool merchant = false);
 
 // Typwahl der Beute (0x5C7FA0) für eine Kategorie auf Stufe level mit höchstem Qualitätsschlüssel; hero_class 0
 // nimmt jede Klasse. wearer ist der Held am Rechner: in einem Teil der Fälle gewinnt, was er tragen kann. 0, wenn kein
@@ -152,6 +154,7 @@ struct DropItem {
     int level = 0;
     int gold = 0;
     ItemValues values;
+    uint32_t name_key = 0;  // 0: the name of the type
 };
 
 // Zahl der Aufrufe N und Bonus B; Aufruf mit Budget P (350, Boss/Champion * 2, Gier), je Durchgang ein Wurf
@@ -163,6 +166,11 @@ std::vector<DropItem> kill_drops(const LootTables& t, Random& r, const DropConte
 // Einzelteile, auch für Tests:
 // Qualitätsschlüssel 0..17 (0x5C... "One pass: quality key"): u = R(1, 10000), Summe floor(w_k m g + 0,5).
 int roll_quality_key(const Balance& b, Random& r, int bonus, float weighting);
+// The key of what lies in a chest (0x5D57C0): the bonus from luck and survival takes the place of the weighting, so a
+// lucky hero finds more plain things there (an oddity of the original: the sum runs full before the good keys).
+int roll_chest_key(const Balance& b, Random& r, int luck, int fight_minutes);
+// The key the item maker wants (make_item): 16 less the key of a drop, 0 for the plain 16 and 17 and for 0 and 1.
+int maker_key(int drop_key, int most = 15);
 // lo: die Stufe der Kreatur auf Bronze-Maßstab (Grundlage der Itemstufe).
 int drop_lo_level(int creature_level, int off_level_proz, int base_off_level);
 // Stufe des Items nach Schlüssel: 2..15 R(lo, hi), 16 lo, 17 R(lo / 2, lo); lo auf Bronze-Maßstab,

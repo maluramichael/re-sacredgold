@@ -325,7 +325,7 @@ const GameData& data(const std::string& game_dir) {
 
 }  // namespace
 
-// Die Stufen echter Beute: der Qualitätsdurchgang fehlt (Qualität 0), Bonusplätze machen die Gegenstände magisch.
+// The tiers of real loot: quality 5 to 11 is magic, 12 to 14 rare, and a filled bonus slot is at least magic.
 SACRED_TEST_DATA(loot_filter_real_drops) {
     const GameData& g = data(game_dir);
     const LootTables lt(g);
@@ -338,7 +338,7 @@ SACRED_TEST_DATA(loot_filter_real_drops) {
     c.player_kill = false;
     c.art_levels = 100000;
     Random rd(4242);
-    int tiers[5] = {}, quality_bits = 0, items = 0, gold_shown = 0, filtered = 0;
+    int tiers[5] = {}, wrong_tier = 0, items = 0, gold_shown = 0, filtered = 0;
     const LootFilter plain = filter(config(LootMode::Hide));  // ohne Regel
     LootFilterConfig magic_up = config(LootMode::Hide);
     magic_up.min_quality = LootTier::Magic;
@@ -354,14 +354,15 @@ SACRED_TEST_DATA(loot_filter_real_drops) {
             const LootTier tier = loot_tier_of(d.values, sets.set_of(d.type) != 0);
             ++tiers[int(tier)];
             ++items;
-            if (((d.values.flags >> 16) & 0xFu) != 0 && tier != LootTier::Unique && tier != LootTier::Set)
-                ++quality_bits;
+            const uint32_t quality = (d.values.flags >> 16) & 0xFu;
+            if (tier != LootTier::Unique && tier != LootTier::Set && (tier == LootTier::Rare) != (quality >= 12))
+                ++wrong_tier;
+            if (tier == LootTier::Normal && quality >= 5) ++wrong_tier;
             if (plain.decide(item(loot_class_of(d.category), tier)) != LootShow::Normal) ++filtered;
         }
     std::printf("     Beute: normal %d, magisch %d, selten %d, einzigartig %d, Set %d\n", tiers[0], tiers[1], tiers[2],
                 tiers[3], tiers[4]);
-    check(items > 1000 && tiers[0] > 0 && tiers[1] > 0, "echte Beute hat weiße und magische Gegenstände");
-    check(quality_bits == 0,
-          "gemachte Gegenstände tragen keine Qualitätsbits (Durchgang fehlt, Stufe aus Bonusplätzen)");
+    check(items > 1000 && tiers[0] > 0 && tiers[1] > 0 && tiers[2] > 0, "real loot has plain, magic and rare items");
+    check(wrong_tier == 0, "the tier follows the quality of the item");
     check(gold_shown > 0 && filtered == 0, "Gold bleibt sichtbar, ohne Regel filtert nichts");
 }

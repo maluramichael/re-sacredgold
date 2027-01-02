@@ -109,6 +109,7 @@ void write_item(net::PacketWriter& w, const interact::LootItem& it) {
     for (int16_t x : v.bonus_value) w.u16(uint16_t(x));
     for (uint8_t x : v.legacy) w.u8(x);
     w.u8(v.smith_level);
+    w.u32(it.name_key);
 }
 
 bool read_item(net::PacketReader& r, interact::LootItem* it, size_t item_types) {
@@ -139,6 +140,7 @@ bool read_item(net::PacketReader& r, interact::LootItem* it, size_t item_types) 
     for (int16_t& x : v.bonus_value) x = int16_t(r.u16());
     for (uint8_t& x : v.legacy) x = r.u8();
     v.smith_level = r.u8();
+    it->name_key = r.u32();
     return r.ok() && it->type > 0 && size_t(it->type) < item_types && it->gold >= 0;
 }
 

@@ -789,7 +789,8 @@ SACRED_TEST_DATA(rules_first_levels) {
     int items = 0, above = 0;
     for (int i = 0; i < 20000; ++i)
         for (const DropItem& it : roll_drops(t, d, c)) {
-            if (it.kind != DropItem::Item || it.type == 1712) continue;
+            // Uniques and set pieces (keys 0 and 1) go by their required level, not by the level of the template.
+            if (it.kind != DropItem::Item || it.type == 1712 || it.quality_key < 2) continue;
             ++items;
             for (const LootCandidate& k : t.candidates(it.category))
                 if (k.type == it.type && k.min_level > 1) ++above;
@@ -984,7 +985,7 @@ SACRED_TEST_DATA(rules_loot) {
     Random r(1234);
     int phys_only = 0, n = 4000, lo = 99, hi = 0, made = 0, a_lo = 99, a_hi = 0;
     for (int i = 0; i < n; ++i) {
-        const MadeItem m = make_item(lt, r, 1712, 1, Difficulty::Bronze);
+        const MadeItem m = make_item(lt, r, 1712, 1, Difficulty::Bronze, 0);
         if (!m.made) continue;
         ++made;
         const ItemValues& v = m.values;
@@ -1006,7 +1007,7 @@ SACRED_TEST_DATA(rules_loot) {
     const DamageSplit l4 = [&] {
         Random q(5);
         for (;;) {
-            const MadeItem m = make_item(lt, q, 1712, 4, Difficulty::Bronze);
+            const MadeItem m = make_item(lt, q, 1712, 4, Difficulty::Bronze, 14);
             if (m.values.damage_max[1] == 0 && m.values.damage_max[2] == 0 && m.values.damage_max[3] == 0) {
                 DamageSplit d;
                 d.min[0] = m.values.damage_min[0];

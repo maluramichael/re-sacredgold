@@ -12,8 +12,7 @@
 //
 // Stufen (eigene Festlegung): wie der Name im Tooltip gefärbt wird (hud::item_name_color), also Setteil, Qualität
 // 15 (einzigartig), 12 bis 14 (selten), 5 bis 11 (magisch), sonst normal. Dazu gilt ein Gegenstand mit gefülltem
-// Bonusplatz mindestens als magisch: der Qualitätsdurchgang des Originals ist nicht nachgebaut (docs/module-rules.md),
-// die Gegenstände der Beute tragen deshalb Boni, aber Qualität 0. Der Tooltip färbt solche Gegenstände weiß.
+// Bonusplatz mindestens als magisch: auch unter Qualität 5 trägt er oft einen Bonus. Der Tooltip färbt ihn weiß.
 #include <cstdint>
 #include <string>
 
