@@ -45,6 +45,7 @@ constexpr uint32_t kTagLearn = save_tag('L', 'E', 'R', 'N');
 constexpr uint32_t kTagClock = save_tag('C', 'L', 'C', 'K');     // the clock where it parted from the time
 constexpr uint32_t kTagRisen = save_tag('R', 'I', 'S', 'E');     // undead at or after their second life; else none
 constexpr uint32_t kTagSurvival = save_tag('S', 'U', 'R', 'V');  // the hero's time since his last death; else 0
+constexpr uint32_t kTagHardcore = save_tag('H', 'A', 'R', 'D');  // empty, there for a hardcore hero only
 constexpr uint32_t kTagCombos = save_tag('C', 'M', 'B', 'O');    // saves without it: four empty combos
 constexpr uint32_t kTagBar = save_tag('A', 'B', 'A', 'R');       // the bar's art slots; without it they fill anew
 constexpr uint32_t kTagNightBar = save_tag('A', 'B', 'R', '2');  // the Vampiress's night row
@@ -1207,6 +1208,8 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
     } else if (tag == kTagSurvival) {
         st.survived = r.f64();
         if (std::isnan(st.survived) || st.survived < 0 || st.survived > 1e9) bad("Invalid survival time");
+    } else if (tag == kTagHardcore) {
+        st.character.hardcore = true;
     } else if (tag == kTagFoe) {
         LastFoe& foe = st.character.last_foe;
         foe.type = r.u32();
@@ -1244,7 +1247,7 @@ bool is_core_tag(uint32_t t) {
            t == kTagCombos || t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions ||
            t == kTagBar || t == kTagArts || t == kTagSpells || t == kTagNightBar || t == kTagSides ||
            t == kTagSurvival || t == kTagFoe || t == kTagClock || t == kTagKept || t == kTagKills || t == kTagRisen ||
-           t == kTagPotions || t == kTagBooks;
+           t == kTagPotions || t == kTagBooks || t == kTagHardcore;
 }
 
 constexpr bool kFlying = true;
@@ -1470,6 +1473,7 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         w.i32(s.character().skills_to_learn());
         append_section(out, kTagLearn, w);
     }
+    if (s.character().hardcore()) append_section(out, kTagHardcore, SaveWriter());
     if (const double survived = s.combat().hero().survived; survived > 0) {
         SaveWriter w;
         w.f64(survived);

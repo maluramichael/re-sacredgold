@@ -10,9 +10,11 @@
 #include "assets/vfs.h"
 #include "check.h"
 #include "core/file.h"
+#include "game/combat.h"
 #include "game/hero_character.h"
 #include "game/savegame.h"
 #include "game/session.h"
+#include "gamedata/am_container.h"
 #include "gamedata/gamedata.h"
 #include "gamedata/hero_save.h"
 #include "hud/hud_text.h"
@@ -233,4 +235,43 @@ SACRED_TEST_DATA(hero_save_start_and_reload) {
     const bool ok = game::load_session_state(s, ByteView(state.data(), state.size()), &err);
     check(ok && s.character().level() == 29 && s.character().inventory().items().size() == items,
           "Spielstand mit dem Helden lädt ohne die Datei: " + err);
+}
+
+// A hero file whose summary carries the hardcore flag (0xC3 +0xF3, 0x6058A0): his death is for good (0x541073).
+SACRED_TEST_DATA(hero_save_hardcore_death) {
+    const std::vector<HeroSave> saves = load_hero_saves(heroes_dir(game_dir));
+    if (saves.empty()) {
+        check(false, "no hero files");
+        return;
+    }
+    std::vector<uint8_t> file = read_file(saves[0].path);
+    for (const AmEntry& e : am_directory(ByteView(file.data(), file.size())).entries)
+        if (e.tag == 0xC3) file.at(e.offset + 0xF3) = 1;
+    const Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;
+    cfg.hero.hero_class = saves[0].summary.hero_class;
+    cfg.hero.underworld = true;
+    cfg.hero.hero_file = path_join(temp_directory(), "sacred_hardcore.pax");
+    cfg.sector_functions = false;
+    write_file(cfg.hero.hero_file, file);
+    std::vector<uint8_t> state;
+    {
+        game::GameSession s(vfs, cfg);
+        s.load_all();
+        std::remove(cfg.hero.hero_file.c_str());
+        check(s.character().hardcore(), "the flag comes from the file");
+        s.combat().script_health(0, 0);
+        check(s.combat().hero_dead(), "the hero dies");
+        for (int i = 0; i < 8 * 60; ++i) s.update(1.0 / 60.0);
+        check(s.combat().hero_dead() && s.character().health() == 0, "a hardcore hero still lies dead after 8 s");
+        state = game::save_session(s);
+    }
+    cfg.hero.hero_file.clear();
+    game::GameSession s(vfs, cfg);
+    s.load_all();
+    check(!s.character().hardcore(), "a new hero is not hardcore");
+    std::string err;
+    check(game::load_session_state(s, ByteView(state.data(), state.size()), &err), "our save loads: " + err);
+    for (int i = 0; i < 8 * 60; ++i) s.update(1.0 / 60.0);
+    check(s.character().hardcore() && s.combat().hero_dead(), "our save keeps the flag and the death");
 }

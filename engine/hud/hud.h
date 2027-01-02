@@ -168,7 +168,7 @@ private:
     };
     void frame_equipment(Ui& ui, const FramePass& p);
     void frame_backpack(Ui& ui, const FramePass& p);
-    bool frame_bar(Ui& ui, const FramePass& p);
+    bool frame_bar(Ui& ui, const HudInput& in, const FramePass& items);
     bool frame_bar_buttons(Ui& ui, const HudInput& in, game::HeroCharacter& hero, HudFrame& out);
     bool frame_weapon_set(Ui& ui, const FramePass& p);
     bool frame_belt(Ui& ui, const HudInput& in, game::HeroCharacter& hero, HudFrame& out);

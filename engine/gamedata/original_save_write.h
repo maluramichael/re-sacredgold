@@ -42,6 +42,7 @@ struct OriginalSaveEdit {
         std::optional<int> level, attribute_points, skill_points, skills_to_learn;
         std::optional<std::array<uint8_t, 6>> attribute_spent;
         std::optional<HeroCombos> combos;
+        std::optional<bool> hardcore;  // header +0x80 and summary +0xF3
     } hero;
 
     // Skriptvariablen nach Namen (Rohbytes wie im Skript); nur Variablen, die der Grundstand schon führt.

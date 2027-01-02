@@ -154,7 +154,7 @@ Kopf `"AMH"`, `0x1B`; u32 bei 4 = 16, bei 8 = 556, bei `0x1C` bis `0x28` = 1, 9,
 
 | Abschnitt | Gelesen | Herkunft |
 |---|---|---|
-| `0xC3` Übersicht | Stufe, Klasse, Name (UTF-16), 19 Ausrüstungstypen ab `0x88`, Siege ab `0xED` | OpenSacred §9 |
+| `0xC3` Übersicht | Stufe, Klasse, Name (UTF-16), 19 Ausrüstungstypen ab `0x88`, Siege ab `0xED`, hardcore at `0xF3` | OpenSacred §9 |
 | `0xC7` Kreatur | Marken `0xFEEDF00D` (16), `0xC0DEF00D` (263), `0xDEADBEEF` (961); Ausrüstung 19 x u32 (435); Klasse (989), Erfahrung, Attribute, verteilte Punkte, Fertigkeiten mit Basis und Bonus, Fertigkeitspunkte, Gold (1051), Grundattribute (1055), Stufe (1067); Kampfkünste ab 1227 (u16 Anzahl, 22 Byte je Eintrag) | OpenSacred §9 "The creature", openheilig "The 0xC7 character stream", "The combat-art LIST" |
 | `0xC8` Inventar | Item-Blöcke über ihre Marken: Typ, Objektkennung, Namensschlüssel, gesockelte Sätze, eigener `ItemValues` | OpenSacred §9 "The inventory" |
 | `0xCA`, `0xCB` Behälter | sechs u16 (Breite, Höhe an 4 und 5), Raster ab `12 + 0x400` mit 12-Byte-Zellen; at 4,436 the list of main quest items (u32 count, {type, name key} each) and the scrolls (u32 count, u32 each), `0x5DDA30` | OpenSacred §9 "The inventory containers" |

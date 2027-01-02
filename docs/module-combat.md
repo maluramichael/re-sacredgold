@@ -155,6 +155,8 @@ Sacred hat kein Mana; die zweite Regeneration des Originals ist die der Kampfkü
 
 Übernommen: Leben 0 spielt die Todesbewegung, der Held liegt 5 s (gesehen 4,8 s) und steht dann an seinem Heimatpunkt (`+0x2B9..+0x2C5`) mit vollem Leben auf; Stufe, Erfahrung und Gegenstände bleiben, Gold verliert er 1/20 (Bronze) bis 1/2 (Niob) (`0x53E4A8`, `rules::death_gold_toll`). Kreaturen lassen ab. Wo der Heimatpunkt liegt, steht unter "Auferstehungspunkt". Belegt (`combat_hero_death`): ein Goblinkrieger auf Stufe 40 tötet die Heldin nach 8,2 s, von 5.000 Gold (im Test gesetzt, ein neues Spiel hat 0) bleiben 4.750, nach 4 s liegt sie noch, nach 5 s steht sie an der Startzelle (3236, 2511, 1) mit vollem Leben. Musik `MUSIC_DEATH` und Stimme `ENEMYKILLME` fehlen.
 
+A hardcore hero does not come back: the check of his flag at `0x541073` stands before the whole way home, he stays where he fell (`combat.cpp` `update_hero`, tests `hero_save_hardcore_death` and `original_save_dead_hero`). The flag: [module-savegame.md](module-savegame.md) "Hardcore heroes".
+
 ### Auferstehungspunkt
 
 Karte 3606, an der GOG-Exe gelesen. Der gefallene Held steht an seinem Heimatpunkt auf (`+0x2B9`: Sektor, x, y, Stockwerk); der Sprung dorthin steht bei `0x5413BD` bis `0x5413ED`. Ein Aufstehen an einem Auferstehungsstein gibt es in diesem Zweig nicht. Gesetzt wird der Punkt, soweit gelesen, so (eine weitere Schreibstelle bei `0x60BCAC`, die den Ort des Helden übernimmt, ist nicht eingeordnet):

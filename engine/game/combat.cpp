@@ -1116,7 +1116,8 @@ void Combat::update_hero(double dt, bool tick) {
         if (hero_.phase_time * s_.types().clip_rate() >= hero_.death_len) hero_.phase = HeroFight::Phase::Dead;
     }
     if (hero_dead()) {
-        if (hero_.phase_time >= kHeroLie) respawn();  // phase_time zählt ab dem Tod
+        // phase_time zählt ab dem Tod. A hardcore hero stays down (0x541073).
+        if (hero_.phase_time >= kHeroLie && !s_.character().hardcore()) respawn();
         return;
     }
     // Ring des Helden: 4 s, solange er kämpft, sonst 1 s mit einem Feind in der Nähe (350, mit Fernwaffe 1.000).
@@ -1549,6 +1550,11 @@ void Combat::hero_dies() {
             }
         }
     }
+}
+
+void Combat::lay_hero_dead() {
+    hero_.phase = HeroFight::Phase::Dead;
+    hero_.phase_time = 0;
 }
 
 void Combat::respawn() {

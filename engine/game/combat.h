@@ -396,6 +396,8 @@ public:
     // Typwahl 0x5C7FA0 für eine Füllkreatur (Qualität 14, jede Klasse, der Held als Träger); seed ist der Zufall
     // des Aufrufers (derselbe Generator).
     uint32_t pick_fill_item(int category, int weapon_kind, int level, uint32_t& seed) const;
+    // A save in which the hero lies dead: he lies here too, without paying for a second death.
+    void lay_hero_dead();
     bool hero_dead() const { return hero_.phase == HeroFight::Phase::Dying || hero_.phase == HeroFight::Phase::Dead; }
     const CreatureFight* fight(uint32_t id) const;
     // Kampfzustand einer Kreatur (legt ihn bei Bedarf an); nullptr, wenn es die Kreatur nicht gibt.

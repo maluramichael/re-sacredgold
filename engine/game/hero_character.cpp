@@ -44,7 +44,7 @@ HeroCharacter::HeroCharacter(const GameData& gd, uint32_t hero_class, std::strin
 }
 
 HeroCharacter::HeroCharacter(const GameData& gd, const HeroTemplate& saved, std::string name)
-    : gd_(gd), name_(std::move(name)), inv_(int(saved.stats.hero_class)) {
+    : gd_(gd), name_(std::move(name)), inv_(int(saved.stats.hero_class)), hardcore_(saved.summary.hardcore) {
     load(saved, saved.stats.hero_class, true);
 }
 
@@ -301,6 +301,7 @@ void HeroCharacter::restore(Restore r) {
     art_bar_ = r.art_bar;
     last_foe_ = r.last_foe;
     potions_ = r.potions;
+    hardcore_ = r.hardcore;
     boost_ = HeroBoost();
     attribute_points_ = r.attribute_points;
     skill_points_ = r.skill_points;

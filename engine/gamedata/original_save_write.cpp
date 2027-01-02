@@ -320,12 +320,13 @@ void write_picture(SaveParts& parts, const Image& picture) {
     p->disk = p->data;
 }
 
-// Summary of the hero (0xC3): level at +0, gold at +256.
+// Summary of the hero (0xC3): level at +0, hardcore at +0xF3, gold at +256.
 void write_summary(SaveParts& parts, const OriginalSaveEdit::Hero& he) {
     Part* p = parts.need(kSecSummary, 0, "Übersicht (0xC3)");
     if (!p) return;
     if (he.level) poke<uint32_t>(p->data, 0, stored_level(*he.level));
     if (he.gold) poke<uint32_t>(p->data, 256, *he.gold);
+    if (he.hardcore) poke<uint8_t>(p->data, 0xF3, *he.hardcore ? 1 : 0);
     p->disk = p->data;
 }
 
@@ -423,7 +424,8 @@ Bytes write_original_save(ByteView base, const OriginalSaveEdit& edit, std::vect
     if (edit.written) write_clock(header, *edit.written);
     if (edit.name) write_name(parts, *edit.name);
     if (!edit.picture.empty()) write_picture(parts, edit.picture);
-    if (edit.hero.level || edit.hero.gold) write_summary(parts, edit.hero);
+    if (edit.hero.hardcore) poke<uint32_t>(header, 0x80, *edit.hero.hardcore ? 1 : 0);  // 0x619BF0
+    if (edit.hero.level || edit.hero.gold || edit.hero.hardcore) write_summary(parts, edit.hero);
     write_hero(parts, parsed, edit.hero);
     if (!edit.variables.empty() || !edit.quest_flags.empty() || !edit.functions_done.empty())
         write_quests(parts, parsed.quests, edit);

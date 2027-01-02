@@ -564,6 +564,37 @@ struct PageRig {
 };
 }  // namespace
 
+// A dead hardcore hero keeps what he has: no click takes an item, no key drinks (0x6C01E7); the windows still work.
+SACRED_TEST_DATA(hud_fallen_hero) {
+    const GameData& g = game_data(game_dir);
+    for (const bool hardcore : {false, true}) {
+        HeroTemplate saved;
+        for (const HeroTemplate& t : g.heroes)
+            if (t.stats.hero_class == 1) saved = t;
+        saved.summary.hardcore = hardcore;
+        game::HeroCharacter hero(g, saved, "");
+        hero.set_health(0);
+        FontCache fonts;
+        Ui ui(fonts);
+        hud::Hud h;
+        const UiScale us = make_ui_scale(1024, 768);
+        ui.begin(nullptr, us, UiInput());
+        hud::HudInput key;
+        key.key_inventory = true;
+        h.frame(ui, key, hero, 720);
+        hud::HudInput click;
+        hud::Hud::target("cell:0:0", us, hero.hero_class(), hero.level(), click.mouse_x, click.mouse_y);
+        click.left_pressed = true;
+        h.frame(ui, click, hero, 720);
+        check(h.inventory_open() && (hero.inventory().held() == 0) == hardcore, "item in the backpack");
+        hero.inventory().stow_held();
+        hud::HudInput drink;
+        drink.key_potion = true;
+        h.frame(ui, drink, hero, 720);
+        check((hero.health() == 0) == hardcore, "potion key");
+    }
+}
+
 // Reiter des Inventars: Klicks wechseln die Seite und erreichen die Welt nicht, auf der Kunstseite hängt eine Kunst
 // am Zeiger und geht in den Kunstplatz, Schließen setzt zurück.
 SACRED_TEST_DATA(hud_pages) {

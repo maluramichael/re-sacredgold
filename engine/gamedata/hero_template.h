@@ -37,6 +37,7 @@ struct HeroSummary {
     std::string name;  // UTF-8, in den Vorlagen leer
     std::vector<uint32_t> equipment;
     uint8_t wins[6] = {};
+    bool hardcore = false;  // @0xF3, his death is for good (0x6058A0, 0x604300)
 };
 
 // Kampfkunst/Zauber in 0xC7 ab 1227 (u16 Anzahl, je 22 Byte; openheilig pax-saves.md "The combat-art LIST").

@@ -66,6 +66,7 @@ Danach Abschnitte: Kennung `u32` (vier Buchstaben), Länge `u32`, Nutzlast. Unbe
 | `BOOK` | the types of the read books in the order of reading (count, u32 each); only there once a book was read |
 | `POTN` | what the hero drank and his poison: seconds left against undead and of the mentors (f64 each), seconds (f64), damage a second (f32) and gathered hundredths of damage (i32) of the poison. Only there while one of them works, older saves have none |
 | `SURV` | seconds the hero has been in combat stance since his last death (f64, survival bonus, `module-rules.md`). Only there above 0, older saves start at 0 |
+| `HARD` | empty; only there for a hardcore hero ("Hardcore heroes") |
 | `SWLD` | Pools und Regionen der Skripte (`game/script_world.h`, Karte 3705): Rechtecke von `SetRG`, befriedete Gebiete, Einträge von `ReplaceSpawn`, Kreaturen, die `RegionChange` auslässt, und alle Pools des Interpreters, am Ende die gesetzten Questbits des Helden (Zählung und je Bit Schwierigkeit mal 160 plus Bit; fehlt in Ständen davor). Kein Pflichtabschnitt: ältere Stände behalten, was das Startskript gebaut hat |
 | `SECT` | `SectorRunner`: Mittelsektor, betretene, ausstehende und initialisierte Sektoren (y * 100 + x) |
 | `KEPT` | creatures that wait for the hero in left sectors (`game/kept_creatures.h`, SAC-9333): area of the last fill, per sector (y * 100 + x) whether it is held, its area and its creatures with fight level, champion mark and health. Not required: older saves keep none, their sectors fill at the next entering |
@@ -108,6 +109,29 @@ Abschnitt `ITEM` (`interact/interact_save.cpp`, Karte 3705): Zähler von `SetOnK
 `savegame_roundtrip` (mit Spieldaten, Seraphim, Bronze): Die Heldin springt in den Nachbarsektor und zurück (Enter-Kreaturen entstehen und gehen, die Kennungen laufen weiter), tötet einen Wolf (Leiche, Erfahrung, Stufenaufstieg), verwundet einen zweiten, bekommt Gold, ein Schwert mit Sockel, Namensschlüssel und eigenem Wertesatz, einen Gegenstand am Zeiger, Beute am Boden, einen gesperrten Auslöser, einen Questbucheintrag und zwei Skriptvariablen und läuft mitten im Weg. Danach wird gespeichert, die erste Sitzung freigegeben (nie zwei zugleich im Speicher), eine zweite frisch geladen und der Stand zurückgespielt. Verglichen werden Feld für Feld: Held, Gebäudezustände, Spielzeit, Charakter, Inventar mit Zellen und Wertesätzen, jede Kreatur und jedes Objekt, Kampfzustände, Variablen, Host, Läufer, KI, Bodengegenstände, Auslöser, Questbuch. Ein zweites Speichern der zweiten Sitzung ergibt denselben Puffer Byte für Byte (damit fällt jedes vergessene Feld auf). Nach zwei Sekunden Weiterspielen gibt es keine doppelte Kennung, keine neue Kreatur, und die Init-Funktionen laufen nicht noch einmal.
 
 Dazu im selben Fall: abgeschnittene Puffer (viele Längen, im Kopf und am Ende jedes Byte), gekippte Bytes (die Prüfsumme meldet jedes), verfälschte Längen und Werte im Inneren mit neu gerechneter Prüfsumme (kein Absturz, bei `false` ist die Sitzung unverändert), ein Spielstand einer anderen Heldenklasse (abgelehnt). `savegame_music` (mit Spieldaten): `PlayMusic` ist die laufende Musik, `PlayJingle` nicht; sie übersteht Speichern und Laden; ein Puffer ohne `MUSI` lädt weiter und lässt die Musik der frischen Sitzung stehen. `savegame_header_rejects` (ohne Spieldaten): leerer Puffer, Müll, fremde Version, abgeschnittene und überlange Köpfe.
+
+## Hardcore heroes
+
+SAC-9353, read in the GOG exe, no run of the original. One byte of the running game (`0x182EE50`) says that the death of the hero is for good.
+
+| Where | Address | What |
+|---|---|---|
+| Hero file, summary `0xC3` +0xF3 (u8) | read `0x60667D`, written `0x6043A9` | not 0: hardcore |
+| Save, summary `0xC3` +0xF3 and header +0x80 (u32) | written by `0x619BF0`, the summary through the same `0x604300` | the loader of saves `0x61B6F0` reads neither and leaves the byte as it is |
+| New single player game, default start of a hero | `0x70DA7F`, `0x70E29E`, `0x70E59F` | cleared |
+| Start from the hero list | `0x70E08F` | taken from the chosen hero |
+| Checks against cheats | `0x465BCE`, `0x5651CA`, `0x57E668`, `0x57FE3D`, `0x5801CD`, `0x61A0DE`, `0x61CE0C` | set while they kill the hero |
+
+Death: when the time on the ground is over, `0x541073` leaves before the way home if the byte is set. The hero stays where he fell. The toll in gold and the counter of deaths are those of any death. Once he has died, the windows take no click on his equipment (`0x6B6B4D`), his backpack (`0x6C01E7`) and the column of portraits (`0x6E1E0C`).
+
+Ours: `HeroSummary::hardcore` goes to `HeroCharacter::hardcore()`, into our save (`HARD`) and, on export, to both places of the original. Templates hold 0, so a new hero is never hardcore. A dead hardcore hero takes no item and drinks no potion (`HeroCharacter::fallen`).
+
+- Own decision: a save of the original sets the flag from its summary. The original would keep the value of the running program, so a hardcore hero loaded after a restart would come back to life there.
+- Own decision: a save in which the hero has no health left is loaded with him lying dead. Without the flag he rises at his home after the usual time and pays no second toll. How the original goes on with such a save is not measured.
+- A hero file never brings a dead hero: the original gives him full health (`0x6058A0`), ours too. The original counts his deaths (`0xC3` +0xF9) and locks his items at once, we do not read that counter.
+- All saves and hero files at hand hold 0 in both places. The tests set the byte themselves.
+
+Tests: `hero_save_hardcore_death`, `original_save_dead_hero`, `original_save_write_patch`, `hud_fallen_hero`.
 
 ## Auto-Save der Engine
 

@@ -72,6 +72,7 @@ OriginalSaveEdit make_original_edit(const GameSession& s, ByteView base, const s
         e.hero.level = c.level();
         e.hero.experience = c.experience();
         e.hero.gold = c.inventory().gold();
+        e.hero.hardcore = c.hardcore();
         e.hero.attribute_points = c.attribute_points();
         e.hero.skill_points = c.skill_points();
         e.hero.skills_to_learn = c.skills_to_learn();

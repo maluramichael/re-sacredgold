@@ -116,6 +116,7 @@ OriginalSaveEdit full_edit(const OriginalSave& base) {
     e.hero.attribute_points = 5;
     e.hero.skill_points = 6;
     e.hero.skills_to_learn = 2;
+    e.hero.hardcore = true;
     e.hero.attribute_spent = std::array<uint8_t, 6>{1, 2, 3, 4, 5, 6};
     if (!base.quests.variables.empty()) e.variables[base.quests.variables.front().name] = 4711;
     if (!base.quests.quests.empty()) e.quest_flags.push_back({0, 0x15u});
@@ -131,6 +132,8 @@ void check_hero_copies(ByteView file, const OriginalSave& s, const std::string& 
     check(copy && copy->experience == hero.experience && copy->gold == hero.gold && copy->level == hero.level,
           at + "second copy of experience, gold and level like the hero");
     check(view(section(file, 0xC3)).read<uint32_t>(256) == hero.gold, at + "gold in the summary like the hero");
+    check(file.read<uint32_t>(0x80) == (s.info.summary.hardcore ? 1u : 0u),
+          at + "hardcore in the header like the hero");
 }
 
 void check_full_edit(const OriginalSave& base, const OriginalSave& s, const OriginalSaveEdit& e,
@@ -154,6 +157,7 @@ void check_full_edit(const OriginalSave& base, const OriginalSave& s, const Orig
           at + "Punkte");
     check(h.data.stats.attribute_spent[0] == 1 && h.data.stats.attribute_spent[5] == 6, at + "verteilte Punkte");
     check(s.info.summary.level == 17, at + "Übersicht der Liste");
+    check(s.info.summary.hardcore && !base.info.summary.hardcore, at + "hardcore flag");
     check(same_world(base, s), at + "Welt, Quests und Gegenstände unverändert");
     if (!e.variables.empty()) {
         bool found = false;
@@ -444,10 +448,11 @@ SACRED_TEST_DATA(original_save_write_files) {
                       std::memcmp(file.data() + eb.offset, out.data() + eo->offset, eb.disk) == 0,
                   at + "Abschnitt unverändert");
         }
-        // Der Kopf ändert sich nur in Kalender, Uhr und Summen: Klasse, Feldzug, Schwierigkeit bleiben.
+        // The header changes only in calendar, clock, hardcore (+0x80) and sums: class, campaign, difficulty stay.
         check(std::memcmp(file.data(), out.data(), 0x48) == 0 &&
-                  std::memcmp(file.data() + 0x7C, out.data() + 0x7C, 0x6C) == 0,
-              at + "Kopf bis auf Kalender, Uhr und Summen gleich");
+                  std::memcmp(file.data() + 0x7C, out.data() + 0x7C, 4) == 0 &&
+                  std::memcmp(file.data() + 0x84, out.data() + 0x84, 0x64) == 0,
+              at + "header the same but for calendar, clock, hardcore and sums");
     }
     if (!seen) std::printf("     keine Teststände des Originals gefunden, nichts geprüft\n");
 }
@@ -529,4 +534,37 @@ SACRED_TEST_DATA(original_save_export_session) {
     int32_t value = 0;
     check(second->interpreter().get_var(var, value) && value == 4711, "zweite Sitzung: Variable");
     check(std::fabs(second->game().hero().x - back.hero.x) < 1, "zweite Sitzung: Lage");
+}
+
+// A save of the original in which the hero lies dead: a hardcore hero stays down and is exported as one, any other
+// rises at his home.
+SACRED_TEST_DATA(original_save_dead_hero) {
+    const std::string path = path_join(saves_dir(game_dir), "GAME00-hand.PAK");
+    if (!file_exists(path)) {
+        std::printf("     skipped, save missing: %s\n", path.c_str());
+        return;
+    }
+    const Vfs vfs(game_dir, "");
+    const Bytes base = read_file(path);
+    for (const bool hardcore : {true, false}) {
+        const std::string at = hardcore ? "hardcore: " : "softcore: ";
+        OriginalSaveEdit dead;
+        dead.hero.health = 0;
+        dead.hero.hardcore = hardcore;
+        const Bytes file = write_original_save(view(base), dead);
+        const OriginalSave save = read_original_save(view(file));
+        game::SessionConfig cfg;
+        cfg.hero.hero_class = save.info.hero_class;
+        game::GameSession s(vfs, cfg);
+        s.load_all();
+        std::vector<std::string> notes;
+        std::string error;
+        check(game::apply_original_save(s, save, notes, &error), at + "applied " + error);
+        check(s.combat().hero_dead() && s.character().hardcore() == hardcore, at + "he lies dead after loading");
+        for (int i = 0; i < 8 * 60; ++i) s.update(1.0 / 60.0);
+        check(s.combat().hero_dead() == hardcore, at + "state after 8 s");
+        const OriginalSaveEdit edit = game::make_original_edit(s, view(file), "Dead", 1800000000, Image());
+        const Bytes out = write_original_save(view(file), edit);
+        check(read_original_save(view(out)).info.summary.hardcore == hardcore, at + "flag in the export");
+    }
 }

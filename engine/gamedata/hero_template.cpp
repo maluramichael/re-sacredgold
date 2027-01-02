@@ -27,6 +27,7 @@ HeroSummary parse_hero_summary(ByteView v) {
     if (count > 64) throw std::runtime_error("AMH: unplausible Zahl der Ausrüstungsplätze");
     for (uint32_t i = 0; i < count; ++i) s.equipment.push_back(v.read<uint32_t>(0x8C + 4 * size_t(i)));
     for (int i = 0; i < 6; ++i) s.wins[i] = v.read<uint8_t>(0xED + i);
+    s.hardcore = v.read<uint8_t>(0xF3) != 0;
     return s;
 }
 

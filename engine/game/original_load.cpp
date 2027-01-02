@@ -4,6 +4,7 @@
 #include <map>
 #include <set>
 
+#include "game/combat.h"
 #include "game/hero_character.h"
 #include "game/horses.h"
 #include "game/original_creatures.h"
@@ -28,6 +29,7 @@ HeroCharacter::Restore make_character(const GameData& gd, const OriginalHero& h,
     r.skills_to_learn = made.skills_to_learn();
     r.health = h.health;
     r.last_foe = h.last_foe;
+    r.hardcore = made.hardcore();
     r.inventory = made.inventory();
     if (h.held && !r.inventory.item(h.held)) {
         for (const HeroItem& item : h.data.items) {
@@ -179,6 +181,8 @@ bool apply_original_save(GameSession& s, const OriginalSave& save, std::vector<s
         else
             notes.push_back("Das Pferd fehlt: der Held steht zu Fuß");
     }
+
+    if (h.health <= 0) s.combat().lay_hero_dead();
 
     // Uhr: die Sitzung beginnt um 08:00 und zählt 24 Spielsekunden je Sekunde (app, docs/re/daynight.md).
     const int minutes = save.info.calendar.hour * 60 + save.info.calendar.minute;

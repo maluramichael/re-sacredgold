@@ -116,6 +116,10 @@ public:
     int attribute_points() const { return attribute_points_; }
     int skill_points() const { return skill_points_; }
     int skills_to_learn() const { return skills_to_learn_; }
+    // From the file of an original hero: he does not come back after his death (0x541073). A new hero never is.
+    bool hardcore() const { return hardcore_; }
+    // Dead for good: his items and potions are out of reach (0x6B6B4D, 0x6C01E7, 0x6E1E0C).
+    bool fallen() const { return hardcore_ && health_ <= 0; }
     bool has_points() const { return attribute_points_ > 0 || skill_points_ > 0 || skills_to_learn_ > 0; }
 
     // Punkte verteilen (0x6A6110); false, wenn es nicht geht. Die Werte werden neu gerechnet, das Leben bleibt.
@@ -158,6 +162,7 @@ public:
         ArtBar art_bar;
         LastFoe last_foe{};
         HeroPotions potions{};
+        bool hardcore = false;
     };
     void restore(Restore r);
 
@@ -188,6 +193,7 @@ private:
     HeroBoost boost_;
     rules::RiderBonus rider_;
     int health_ = 0;
+    bool hardcore_ = false;
     int attribute_points_ = 0, skill_points_ = 0, skills_to_learn_ = 0;
     uint32_t seen_revision_ = 0xFFFFFFFFu;
 };

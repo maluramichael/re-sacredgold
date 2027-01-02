@@ -190,7 +190,9 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
     mouse_y_ = in.mouse_y;
     const UiScale& us = ui.scale();
     const rules::RequirementInput who = hero.requirements();
-    const FramePass pass{in, hero, who, out};
+    HudInput item_input = in;
+    if (hero.fallen()) item_input.left_pressed = item_input.right_pressed = false;
+    const FramePass pass{item_input, hero, who, out};
     const int n = bar_slots(hero.level());
     frame_keys(in, hero, out);
 
@@ -231,7 +233,7 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
         if (page_ == 0 && over_panel(us, in, Panel::Backpack, kGridRect)) frame_backpack(ui, pass);
         used = press;
     }
-    if (!used) used = frame_bar(ui, pass);
+    if (!used) used = frame_bar(ui, in, pass);
     if (!used) tip_column(ui, in, hero);
     // A click into the world with an item on the pointer throws it down (0x6176CE): the caller does it, throw_held.
     if (!over_ui && in.left_pressed && hero.inventory().held()) {
@@ -263,7 +265,7 @@ void Hud::frame_keys(const HudInput& in, game::HeroCharacter& hero, HudFrame& ou
         out.escape_used = true;
     }
     out.collect = in.key_collect;
-    if (in.key_potion) drink(hero, 0, out);
+    if (in.key_potion && !hero.fallen()) drink(hero, 0, out);
 }
 
 bool Hud::over_bar_or_windows(Ui& ui, const HudInput& in, game::HeroCharacter& hero) const {
@@ -403,10 +405,10 @@ void Hud::frame_backpack(Ui& ui, const FramePass& p) {
     }
 }
 
-bool Hud::frame_bar(Ui& ui, const FramePass& p) {
-    bool used = frame_bar_buttons(ui, p.in, p.hero, p.out);
-    if (frame_weapon_set(ui, p)) used = true;
-    if (frame_belt(ui, p.in, p.hero, p.out)) used = true;
+bool Hud::frame_bar(Ui& ui, const HudInput& in, const FramePass& items) {
+    bool used = frame_bar_buttons(ui, in, items.hero, items.out);
+    if (frame_weapon_set(ui, items)) used = true;
+    if (frame_belt(ui, items.in, items.hero, items.out)) used = true;
     return used;
 }
 
