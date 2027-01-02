@@ -54,6 +54,7 @@ constexpr uint32_t kTagFoe = save_tag('L', 'F', 'O', 'E');       // the foe kill
 constexpr uint32_t kTagKept = save_tag('K', 'E', 'P', 'T');      // kept_creatures.h; without it none
 constexpr uint32_t kTagKills = save_tag('R', 'K', 'I', 'L');     // region_kills.h; without it full counters
 constexpr uint32_t kTagPotions = save_tag('P', 'O', 'T', 'N');   // potions and poison at work; without it none
+constexpr uint32_t kTagBooks = save_tag('B', 'O', 'O', 'K');      // the read books; without it none
 constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
 constexpr uint32_t kTagScriptWorld = save_tag('S', 'W', 'L', 'D');  // Pools und Regionen (script_world.h)
 constexpr uint32_t kTagRegions = save_tag('R', 'E', 'G', 'N');      // gelaufene Region<n>Init (#3756)
@@ -1066,6 +1067,7 @@ struct Staged {
     KeptCreatures::State kept;
     std::vector<RegionKills::Counter> region_kills;
     std::vector<uint8_t> arts;  // the section ARTR, read into the session's arts once it stands
+    std::vector<uint32_t> read_books;
     // The flags stand together: spread over the members they cost 33 bytes of padding (clang-tidy).
     bool has_music = false;
     bool has_walk = false;
@@ -1117,6 +1119,9 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
         read_character(r, base, st.character);
     } else if (tag == kTagCombos) {
         read_combos(r, st.character.combos);
+    } else if (tag == kTagBooks) {
+        st.read_books.resize(r.count(4));
+        for (uint32_t& type : st.read_books) type = r.u32();
     } else if (tag == kTagPop) {
         st.next_id = r.u32();
         const size_t nc = r.count(kCreatureMin);
@@ -1239,7 +1244,7 @@ bool is_core_tag(uint32_t t) {
            t == kTagCombos || t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions ||
            t == kTagBar || t == kTagArts || t == kTagSpells || t == kTagNightBar || t == kTagSides ||
            t == kTagSurvival || t == kTagFoe || t == kTagClock || t == kTagKept || t == kTagKills || t == kTagRisen ||
-           t == kTagPotions;
+           t == kTagPotions || t == kTagBooks;
 }
 
 constexpr bool kFlying = true;
@@ -1320,6 +1325,7 @@ void apply(GameSession& s, Staged& st) {
         }
     }
     s.game().restore(st.hero, std::move(st.building_states));
+    st.character.inventory.set_read_books(std::move(st.read_books));  // CHAR has built the inventory by now
     s.character().restore(std::move(st.character));
     s.population().restore(std::move(st.creatures), std::move(st.objects), st.next_id);
     s.interpreter().restore(std::move(st.script));
@@ -1479,6 +1485,12 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         SaveWriter w;
         write_combos(w, s.character().combos());
         append_section(out, kTagCombos, w);
+    }
+    if (const std::vector<uint32_t>& books = s.character().inventory().read_books(); !books.empty()) {
+        SaveWriter w;
+        w.count(books.size());
+        for (const uint32_t type : books) w.u32(type);
+        append_section(out, kTagBooks, w);
     }
     if (const HeroPotions& potions = s.character().potions(); potions.any()) {
         SaveWriter w;

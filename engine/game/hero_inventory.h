@@ -93,6 +93,14 @@ public:
     void add_gold(uint32_t g);
     bool spend_gold(uint32_t g);
 
+    // ---- Books ----
+    // The types of the read books in the order of reading (inventory +0xC of the original), for the quest book.
+    const std::vector<uint32_t>& read_books() const { return read_books_; }
+    void set_read_books(std::vector<uint32_t> types) { read_books_ = std::move(types); }
+    // Right click on a book in the backpack (0x54AA80, 0x5CBFC0): its type joins the list unless it is on it, and the
+    // book is used up either way. false: no book of that id.
+    bool read_book(uint32_t id);
+
     // ---- Abfragen ----
     const InventoryItem* item(uint32_t id) const;
     ItemPlace place_of(uint32_t id) const;
@@ -194,6 +202,7 @@ private:
     uint32_t held_ = 0;
     std::optional<std::array<uint32_t, 2>> aside_;  // ids of the left and right hand, in neither grid nor slot
     std::map<uint32_t, InventoryItem> items_;
+    std::vector<uint32_t> read_books_;
 };
 
 }  // namespace sacred::game

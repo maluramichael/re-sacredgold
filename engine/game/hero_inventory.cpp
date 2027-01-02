@@ -435,6 +435,14 @@ InventoryResult HeroInventory::equip_from_backpack(uint32_t id, const rules::Req
     return InventoryResult::Ok;
 }
 
+bool HeroInventory::read_book(uint32_t id) {
+    const InventoryItem* book = item(id);
+    if (!book || book->category != rules::cat::Book) return false;
+    const uint32_t type = book->type;
+    if (std::find(read_books_.begin(), read_books_.end(), type) == read_books_.end()) read_books_.push_back(type);
+    return remove(id);
+}
+
 InventoryResult HeroInventory::unequip_to_backpack(int slot) {
     const uint32_t id = equipped(slot);
     if (!id || hand_taken(slot)) return InventoryResult::NotFound;

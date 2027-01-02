@@ -375,3 +375,7 @@ Item_RollMagicBonus 0x5D4CE0 f
 Chest_MakeItem 0x5D57C0 f
 Hero_SkillLevel 0x582450 f
 Reward_RuneForClass 0x45F410 f
+Book_Read 0x5CBFC0 f
+Inventory_AddReadBook 0x5DD5D0 f
+ItemType_BookEntry 0x43AEB0 f
+Journal_BuildBooks 0x6B04B0 f

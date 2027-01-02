@@ -15,11 +15,13 @@ Inhalt:
 
 - Reiter Quests: je Kapitel ein Lesezeichen, sichtbar, solange es Einträge hat; links die angenommenen Quests in der Reihenfolge ihres Betretens mit Zeichen für läuft, gewonnen und verloren, Hauptquests größer, Nebenquests eingerückt; rechts Titel und Logbuchzeilen im Blocksatz, mit Pfeilen geblättert. Ein Klick auf die erste Textzeile eines Eintrags wählt ihn, ohne Wahl steht der erste da.
 - Reiter des Helden: nur das Kapitel der Hauptquest-Gegenstände. Zeile und Titel sind der Text des Schlüssels, ohne ihn der Name des Typs; rechts das Modell des Typs im Kreis.
+- Reading books (Karte 9352, read in the GOG exe): a right click on a book in the backpack (`0x54AA80`, `0x5CBFC0`) puts its type on the list of read books of the inventory (+0xC, appended once by `0x5DD5D0`) and uses the book up, also when it was read before. Sound 7006 as the item leaves the bag (`0x5D8000`).
+- Tab of the read books (third tab, image 1468; `0x6B04B0`): five chapters by byte +0x62 of the item type, titles 9021, 9020, 9022, 9023, 9024 (`0x9E07CC`), bookmarks 1202/1207, 1203/1208, 1204/1209, 1205/1210, 1195/1201 (`0x9E075C`). A chapter lists its books in the order of reading; the title is the text `book_text` (+0x1C) of the type, the text of the book the one after it (`0x43AEB0`). Own choice: an empty chapter gives way to the first one with a book. Test `quest_book_read_books`.
 - L oder der Knopf der Leiste öffnet und schließt, Esc und das Kreuz schließen. Das Buch schließt das Inventar, das Inventar das Buch. Die Welt läuft weiter.
 
 Abweichungen (eigene Festlegung): Pergament links Satz 1, rechts Satz 2 statt gewürfelt, Lesezeichen ohne Versatz; das Buch zeigt den laufenden Stand statt des Stands vom Öffnen; der Gegenstand ruht; ein Schlüssel, den `global.res` nicht kennt, zeigt den Namen des Typs; Hauptquest ist wie beim Kompass eine Nummer unter 100.
 
-Offen: die Reiter für Informationen und Statistik und die übrigen Kapitel des Helden; Tooltips der Reiter; das Bild des Kompassziels auf der rechten Seite (gehört zu den Karten); eine Nebenquest für den Kompass wählen; das Rot neuer Einträge; die Beschreibung eines Gegenstands ohne Schlüssel; die Liste der Gegenstände aus Ständen des Originals. Mit einem Bild des Originals ist das Fenster noch nicht verglichen.
+Offen: read books from saves of the original; the book button of the bar does not light up for a new book (`0x5CBFC0` tells `UI_TB_BOOK`); der Reiter für Statistik und die übrigen Kapitel des Helden; Tooltips der Reiter; das Bild des Kompassziels auf der rechten Seite (gehört zu den Karten); eine Nebenquest für den Kompass wählen; das Rot neuer Einträge; die Beschreibung eines Gegenstands ohne Schlüssel; die Liste der Gegenstände aus Ständen des Originals. Mit einem Bild des Originals ist das Fenster noch nicht verglichen.
 
 ## Karten
 

@@ -32,6 +32,11 @@ constexpr int kChapters = 7, kItemChapter = 4;
 constexpr int kMarks[kChapters][2] = {{1181, 1186}, {1182, 1187}, {1183, 1188}, {1185, 1190},
                                       {1184, 1189}, {1229, 1233}, {1230, 1234}};
 constexpr int kItemMark[2] = {1212, 1196};
+// The tab of the read books has five chapters: their bookmarks (0x9E075C) and titles (0x9E07CC).
+constexpr int kBookChapters = 5;
+constexpr int kBookMarks[kBookChapters][2] = {{1202, 1207}, {1203, 1208}, {1204, 1209}, {1205, 1210}, {1195, 1201}};
+constexpr uint32_t kBookChapterText[kBookChapters] = {9021, 9020, 9022, 9023, 9024};
+constexpr int kTabs = 3, kHeroTab = 1, kBookTab = 2, kInfoTabImage = 1468, kQuestTabImage = 1469;
 
 TextStyle book_font(int entry, uint32_t color) {
     TextStyle s;
@@ -100,9 +105,8 @@ struct Entry {
 
 void QuestBookWindow::reset() {
     open_ = false;
-    tab_ = chapter_ = text_page_ = 0;
-    page_[0] = page_[1] = 0;
-    selected_[0] = selected_[1] = 0;
+    tab_ = text_page_ = 0;
+    for (int t = 0; t < kTabs; ++t) chapter_[t] = page_[t] = selected_[t] = 0;
     rows_.clear();
     title_.clear();
     text_.clear();
@@ -128,7 +132,7 @@ void QuestBookWindow::layout(Ui& ui, const interact::Interaction& interaction, c
             const int c = q->chapter > 0 ? q->chapter - 1 : 0;
             if (c >= kChapters) continue;
             chapters_ |= 1u << c;
-            if (c != chapter_) continue;
+            if (c != chapter_[0]) continue;
             Entry e;
             e.id = q->id;
             e.title = interaction.display_text(q->title_key);
@@ -145,6 +149,28 @@ void QuestBookWindow::layout(Ui& ui, const interact::Interaction& interaction, c
             }
             entries.push_back(std::move(e));
         }
+    } else if (tab_ == kBookTab) {
+        // Read books by the chapter of their type, in the order of reading (0x6B04B0). The title is the text of the
+        // type's book_text, the book itself the text after it (0x43AEB0).
+        std::vector<std::pair<int, Entry>> books;
+        for (const uint32_t type : hero.inventory().read_books()) {
+            if (type >= hero.data().items.size()) continue;
+            const auto& row = hero.data().items[type];
+            const int c = row.raw[0x62];
+            if (!row.book_text() || c >= kBookChapters) continue;
+            chapters_ |= 1u << c;
+            Entry e;
+            e.id = int32_t(type);
+            e.title = res_text(hero.data(), row.book_text());
+            e.paragraphs.push_back(res_text(hero.data(), row.book_text() + 1));
+            books.emplace_back(c, std::move(e));
+        }
+        // Own choice: an empty chapter gives way to the first one with a book.
+        if (chapters_ && !(chapters_ & (1u << chapter_[kBookTab])))
+            for (int c = kBookChapters - 1; c >= 0; --c)
+                if (chapters_ & (1u << c)) chapter_[kBookTab] = c;
+        for (auto& [c, e] : books)
+            if (c == chapter_[kBookTab]) entries.push_back(std::move(e));
     } else {
         // Titel ist der Text des Namensschlüssels, ohne ihn der Name des Typs (0x6B0E00).
         for (const interact::QuestItem& i : journal.items()) {
@@ -204,7 +230,7 @@ void QuestBookWindow::layout(Ui& ui, const interact::Interaction& interaction, c
     for (QuestBookRow& r : rows_)
         if (r.id && r.id == selected_[tab_]) r.color = kSelected;
     title_ = wrapped(ui, chosen->title, book_font(6, kRed), 316);
-    if (tab_ == 1) {
+    if (tab_ == kHeroTab) {
         item_ = chosen->id;
         return;
     }
@@ -283,10 +309,10 @@ QuestBookFrame QuestBookWindow::before_hud(Ui& ui, HudInput& in, Hud& hud, const
         if (hot(us, kClose)) {
             close(out);
         } else if (mark >= 0) {
-            if (tab_ == 0 && mark != chapter_) {
-                chapter_ = mark;
-                page_[0] = text_page_ = 0;
-                selected_[0] = 0;
+            if (tab_ != kHeroTab && mark != chapter_[tab_]) {
+                chapter_[tab_] = mark;
+                page_[tab_] = text_page_ = 0;
+                selected_[tab_] = 0;
             }
             out.sounds.push_back(kSoundBookTurn);
         } else if (hot(us, kListPrev) && page_[tab_] > 0) {
@@ -298,7 +324,7 @@ QuestBookFrame QuestBookWindow::before_hud(Ui& ui, HudInput& in, Hud& hud, const
         } else if (hot(us, kTextNext) && text_page_ + 1 < text_pages_) {
             ++text_page_;
         } else {
-            for (int t = 0; t < 2; ++t)
+            for (int t = 0; t < kTabs; ++t)
                 if (hot(us, tab_rect(t, t == tab_))) {
                     tab_ = t;
                     text_page_ = 0;
@@ -339,14 +365,15 @@ void QuestBookWindow::draw(Ui& ui, const game::HeroCharacter& hero) {
         std::snprintf(name, sizeof(name), "GUI_BOOK_BASE%d.TGA", i + 1);
         whole(name, 128.0f + 256.0f * float(column), 128.0f + 256.0f * float(row), 256, 256);
     }
-    for (int t = 0; t < 2; ++t) {
+    const int tab_images[kTabs] = {kQuestTabImage, hero_tab_image(hero.hero_class()), kInfoTabImage};
+    for (int t = 0; t < kTabs; ++t) {
         const RectF r = tab_rect(t, t == tab_);
-        draw_piece(ui, img, t == 0 ? 1469 : hero_tab_image(hero.hero_class()), RectF{r.x, r.y, 64, 102}, kA);
+        draw_piece(ui, img, tab_images[t], RectF{r.x, r.y, 64, 102}, kA);
     }
     for (int c = 0; c < kChapters; ++c) {
         if (!(chapters_ & (1u << c))) continue;
-        const bool selected = tab_ == 1 || c == chapter_;
-        const int* pair = tab_ == 1 ? kItemMark : kMarks[c];
+        const bool selected = tab_ == kHeroTab || c == chapter_[tab_];
+        const int* pair = tab_ == kHeroTab ? kItemMark : tab_ == kBookTab ? kBookMarks[c] : kMarks[c];
         draw_piece(ui, img, pair[selected || hot(us, mark_rect(c)) ? 1 : 0], mark_rect(c), kA);
     }
     // Pergament: je Seite vier Stücke eines Satzes. Das Original würfelt den Satz, hier links 1, rechts 2.
@@ -364,7 +391,9 @@ void QuestBookWindow::draw(Ui& ui, const game::HeroCharacter& hero) {
         const float ascent = float(ui.painter().font(st, us.scale).ascent()) / us.scale;
         ui.text(s, st, x, top + ascent, al, 1.0f, kA);
     };
-    const uint32_t chapter_text = tab_ == 1 ? 9033 : chapter_ < 5 ? uint32_t(9000 + chapter_) : 0;
+    uint32_t chapter_text = chapter_[0] < 5 ? uint32_t(9000 + chapter_[0]) : 0;
+    if (tab_ == kHeroTab) chapter_text = 9033;
+    if (tab_ == kBookTab) chapter_text = chapters_ ? kBookChapterText[chapter_[kBookTab]] : 0;
     if (chapter_text) line(res_text(gd, chapter_text), book_font(6, kRed), 302, 160, TextAlign::Center);
     for (const QuestBookRow& r : rows_) {
         if (!r.id) {
@@ -424,7 +453,7 @@ bool QuestBookWindow::target(const std::string& name, const UiScale& us, float& 
         r = kListNext;
     } else if (name == "book:textnext") {
         r = kTextNext;
-    } else if (std::sscanf(name.c_str(), "book:tab:%d", &n) == 1 && n >= 0 && n < 2) {
+    } else if (std::sscanf(name.c_str(), "book:tab:%d", &n) == 1 && n >= 0 && n < kTabs) {
         r = tab_rect(n, n == tab_);
     } else if (std::sscanf(name.c_str(), "book:chapter:%d", &n) == 1 && n >= 0 && n < kChapters) {
         r = mark_rect(n);

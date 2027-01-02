@@ -1,7 +1,7 @@
 #pragma once
 // Fenster des Questbuchs mit den Bildern des Originals (docs/module-hud.md "Questbuch"): Reiter der Quests mit den
 // Kapiteln als Lesezeichen, links die Einträge, rechts Titel und Logbuchzeilen; Reiter des Helden nur mit dem
-// Kapitel der Hauptquest-Gegenstände. Sofortmodus wie hud::MerchantWindow: before_hud() wertet die Eingabe aus und
+// Kapitel der Hauptquest-Gegenstände, Reiter der gelesenen Bücher. Sofortmodus wie hud::MerchantWindow: before_hud() wertet die Eingabe aus und
 // legt die Seiten an (ohne Renderer), draw() zeichnet sie. Lage in virtuellen Pixeln, mittig.
 #include <cstdint>
 #include <string>
@@ -62,7 +62,7 @@ public:
     void draw(Ui& ui, const game::HeroCharacter& hero);
 
     int tab() const { return tab_; }
-    int chapter() const { return chapter_; }
+    int chapter() const { return chapter_[tab_]; }
     const std::vector<QuestBookRow>& rows() const { return rows_; }
     const std::vector<std::string>& title() const { return title_; }
     // Text der rechten Seite, Wörter je Zeile zusammengesetzt (Tests).
@@ -82,10 +82,10 @@ private:
     const HudImages* images_ = nullptr;
     ItemPictures* pictures_ = nullptr;
     bool open_ = false;
-    int tab_ = 0;      // 0 Quests, 1 Held
-    int chapter_ = 0;  // Kapitel der Quests 0..6
-    int page_[2] = {0, 0};
-    int32_t selected_[2] = {0, 0};
+    int tab_ = 0;  // 0 quests, 1 hero, 2 read books
+    int chapter_[3] = {};
+    int page_[3] = {};
+    int32_t selected_[3] = {};
     int text_page_ = 0;
     float mouse_x_ = -1, mouse_y_ = -1;
     // Aufbau dieses Bilds

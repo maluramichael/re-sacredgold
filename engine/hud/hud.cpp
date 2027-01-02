@@ -389,6 +389,11 @@ void Hud::frame_backpack(Ui& ui, const FramePass& p) {
         report(p.out, "aufnehmen", inv.pick_up(id));
     else if (p.in.right_pressed && inv.item(id)->category == rules::cat::Rune) {
         if (p.hero.read_rune(id)) tip_item_ = 0;
+    } else if (p.in.right_pressed && inv.item(id)->category == rules::cat::Book) {
+        if (inv.read_book(id)) {
+            p.out.sounds.push_back(kSoundUseItem);
+            tip_item_ = 0;
+        }
     } else if (p.in.right_pressed && inv.item(id)->category == rules::cat::Potion) {
         drink_item(p.hero, id, p.out);
         if (!inv.item(id)) tip_item_ = 0;
