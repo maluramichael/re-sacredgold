@@ -152,14 +152,14 @@ struct CreatureFight {
     rules::CombatBlock block;
     int health = 0;
     Phase phase = Phase::Idle;
+    bool hit_done = false;
+    bool chained = false;      // Kettenschlag (ohne Stimme ATTACK)
+    bool pause = false;        // nach einem Schlag ohne Kette ein Takt ohne Entscheidung (nicht im Spielstand)
     double phase_time = 0;     // Sekunden seit Beginn der Phase
     double strike_len = 1.0;   // Dauer des Schlags in Sekunden (Bewegung durch Tempo)
     double strike_rate = 1.0;  // Tempo der Schlagbewegung
     double hit_at = 0.5;       // Sekunden bis zum Treffer
-    bool hit_done = false;
-    bool chained = false;  // Kettenschlag (ohne Stimme ATTACK)
-    bool pause = false;    // nach einem Schlag ohne Kette ein Takt ohne Entscheidung (nicht im Spielstand)
-    double hit_clip = -1;  // Trefferbewegung seit (Sekunden), < 0 keine
+    double hit_clip = -1;      // Trefferbewegung seit (Sekunden), < 0 keine
     int death_slot = 174;
     double death_len = 1.5;           // Dauer der Todesbewegung (Sekunden)
     bool fled = false;                // einmal je Kampf geflohen
