@@ -11,6 +11,7 @@ namespace sacred::rules {
 
 // Was die Gegenstände einer Figur beitragen (0x5796A0, Schleife über die Ausrüstung).
 struct ItemSums {
+    ItemEffects effects;
     PerKind damage_min{}, damage_max{}, resist{};
     // 805..808 je nach Bedingungsbit: mult Waffen und Zauber (+0x96), 0x4000 nur Waffen (+0xA6), 0x2000 nur Zauber
     // (+0xB6), 0x8000 auf den Faktor des Widerstands (+0xD6).

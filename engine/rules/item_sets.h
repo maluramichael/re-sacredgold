@@ -100,6 +100,8 @@ struct SetSums {
     int strength_damage = 0;  // Prozent der Stärke
     bool equalize = false;
     float critical = 0;
+    int wound_ten = 0, wound_six = 0, fireball_chance = 0;
+    float exorcism = 0;
     float magic_defence = 0;
     float luck = 0, experience = 0;  // Faktor 1 + x
 };

@@ -9,6 +9,7 @@
 #include "core/image.h"
 #include "game/clock.h"
 #include "game/game.h"
+#include "game/hero_character.h"
 #include "game/session.h"
 #include "gfx/soft_renderer.h"
 #include "scene/lighting.h"
@@ -125,4 +126,14 @@ SACRED_TEST_DATA(game_dungeon_light) {
     const double night_corner = sum(night, 0, 0, 160, 120) / sum(day, 0, 0, 160, 120);
     check(night_near > night_corner + 0.05 && night_corner < 0.7,
           fmt("Nacht: beim Helden %.2f, in der Ecke %.2f, %zu Lampen", night_near, night_corner, ws.lights().size()));
+    auto& inv = s.character().inventory();
+    game::InventoryItem sword;
+    check(inv.remove(inv.equipped(rules::kRightHand), &sword), "Take the starting sword");
+    sword.values.bonus_effect[0] = 865;
+    sword.values.bonus_value[0] = 50;
+    check(inv.add_equipped(sword, rules::kRightHand) != 0, "Equip a light bonus");
+    s.character().refresh();
+    constexpr bool kLit = true;
+    const Image brighter = shot(3237, 2527, 23 * 60 + 30, kLit, "chapel-light-865.bmp");
+    check(sum(brighter, 0, 0, w, h) > sum(night, 0, 0, w, h), "865 extends the light at night");
 }

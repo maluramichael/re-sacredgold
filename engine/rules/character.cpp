@@ -546,6 +546,11 @@ CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_rec
     k.luck = static_cast<int>(items.luck * (1.0f + sets.luck) + 0.5f);
     k.experience_percent = items.experience;
     k.experience_factor = 1.0f + sets.experience;
+    k.effects = items.effects;
+    k.effects.exorcism += sets.exorcism;
+    k.fireball_chance = sets.fireball_chance;
+    k.wound_ten = sets.wound_ten;
+    k.wound_six = sets.wound_six;
     k.critical = items.critical + sets.critical;
     k.magic_defence = items.magic_defence + sets.magic_defence;
     k.day_speed = items.day_speed;

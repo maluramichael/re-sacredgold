@@ -78,10 +78,15 @@ struct StrikeContext {
     bool spell = false;               // Zauber: MagieAll statt WaffenAll
     bool no_roll = false;             // lands without the roll of a hit (the flyer's blows of 1083, 0x56B130 kind 2)
     int survival_minutes = 0;         // of the player who strikes: more damage (survival_damage_factor)
-    PerKind fixed_damage{};           // feste Schäden (Summe > 0): kein Trefferwurf
+    uint32_t gold = 0;
+    int distance = 0;
+    bool periodic = false;   // 0x11: damage ticks cannot leech
+    PerKind fixed_damage{};  // feste Schäden (Summe > 0): kein Trefferwurf
 };
 
 struct StrikeResult {
+    bool stunned = false;
+    uint32_t gold_spent = 0;
     bool hit = false;
     float chance = 0;
     PerKind rolled{};  // gewürfelt, nach ProzDmg
@@ -94,7 +99,7 @@ struct StrikeResult {
 // 0x56B6CC), die seinen Schaden mitwürfeln, den niemand liest; dann die des Angreifers (0x56B965) mit seinem
 // Schaden, auch wenn er danach verfehlt; dann der Trefferwurf (0x56C10A); nach einem Treffer mit einer Waffe
 // rand() % 100 für die Betäubung, auch ohne die Wirkung (0x56D685). Der Niederschlag (knockdown) folgt.
-// Ablauf 0x56B130 ohne Wirkungen der Items (die liefern critical_*, poison_* usw. einzeln):
+// 0x56B130 includes stun and payment from gold before the damage cap.
 // Stufengewichtung der Verteidigung, Abwehrhaltung, Boss/Champion, Schwierigkeit, Trefferwurf, Wurf je Art,
 // Widerstand mit Stufenexponent, Dämpfung, BalanceDmg/BalanceRes, WaffenAll, Grenze, + 0,5 abgeschnitten,
 // Ereignisfaktor, mindestens 1.
@@ -111,6 +116,16 @@ float rare_effect_chance(float v, float a = 100, float b = 100, float c = 90);
 bool roll_rare_effect(Random& r, float chance);
 // Kritischer Treffer 859 (100, 100, 98): Schaden floor(m d / 10), m = rand() % 11 + 15.
 float critical_chance(float v);
+float item_chance(const Balance& b, int effect, float value);
+struct LeechHit {
+    int taken, distance;
+};
+int life_returned(const Balance& b, Difficulty d, float value, LeechHit hit);
+int life_spent(const Balance& b, float value, int damage);
+int rage_damage(const Balance& b, float value, int damage, float lost);
+bool open_wound(Random& r, const CombatBlock& attacker);
+bool swooping_type(int type);
+int terror_level(const Balance& b, Difficulty d, float value, int level);
 int critical_damage(Random& r, int damage);
 
 // Gift (0x56DFB3, 0x582D50): nur bei p > q; wirkt, wenn p - q > 99 oder > rand() % 100 + 1 (nur dann gewürfelt).

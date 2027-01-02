@@ -4,6 +4,8 @@
 #include <cmath>
 #include <limits>
 
+#include "gamedata/bin_tables.h"
+
 namespace sacred::rules {
 
 // ---- Grundkurve ------------------------------------------------------------------------------------------
@@ -210,8 +212,8 @@ StrikeResult resolve_strike(const Balance& b, Random& r, const CombatBlock& atk,
         res.hit = roll_hit(r, res.chance) || ctx.no_roll;  // the roll is drawn all the same
         if (!res.hit) return res;
         res.rolled = rolled;
-        // Betäubung 862 (0x56D685): gewürfelt, auch wenn der Angreifer die Wirkung nicht hat.
-        if (ctx.attacker_weapon) r.below(100);
+        // 0x56D685 draws even at zero chance.
+        if (ctx.attacker_weapon) res.stunned = r.below(100) < item_chance(b, 862, atk.effects.stun);
         if (npc_to_player)
             for (float& v : res.rolled) v *= dr.proz_dmg;
     }
@@ -233,6 +235,13 @@ StrikeResult resolve_strike(const Balance& b, Random& r, const CombatBlock& atk,
     // 12. WaffenAll/MagieAll für Kreaturen gegen Spieler, nicht für Boss und Champion.
     if (npc_to_player && !atk.boss && !atk.champion) {
         total *= level_band_factor(b, atk.level, ctx.spell);
+    }
+    // 0x56D805: the shield buys unrounded damage before the player's cap, even with an empty purse.
+    const float shield = std::min(def.effects.gold_shield, float(40 + 10 * di));
+    if (shield > 0 && r.below(101) < shield && total > 0) {
+        const float paid = std::min(float(ctx.gold), total);
+        res.gold_spent = uint32_t(paid);
+        total -= paid;
     }
     // 14. Grenze für Treffer an Spielern.
     if (ctx.defender_player) {
@@ -260,6 +269,53 @@ float rare_effect_chance(float v, float a, float bb, float c) {
 
 bool roll_rare_effect(Random& r, float chance) {
     return float(r.below(101)) < chance;
+}
+
+float item_chance(const Balance& b, int effect, float value) {
+    if (value <= 0) return 0;
+    for (const auto& row : b.table().effect_chances)
+        if (row.effect == uint32_t(effect)) return rare_effect_chance(value, row.a, row.b, row.c);
+    return rare_effect_chance(value);
+}
+
+// 0x5706F8 truncates twice, even if the wearer has only one point left.
+int life_spent(const Balance& b, float value, int damage) {
+    if (value <= 0) return 0;
+    const int share = int(double(damage) * value * 0.01f);
+    return int(double(share) * b.f(bal::Painkiller) * 0.01f);
+}
+
+// 0x5708D3: the caller limits the blow to the victim's remaining life.
+int life_returned(const Balance& b, Difficulty d, float value, LeechHit hit) {
+    if (value <= 0) return 0;
+    const float scale[] = {1, 0.8f, 0.7f, 0.6f, 0.5f};
+    const float divisor = b.f(bal::kLeechOffset) + (b.i(bal::kLeechWithDist) ? float(hit.distance) : 0);
+    if (divisor <= 0) return 0;
+    const float factor = b.f(bal::Leechfactor) / divisor;
+    if (factor < b.f(bal::kLeechMinimum)) return 0;
+    return int(float(hit.taken) * scale[int(d)] * value * 0.01f * factor);
+}
+
+int rage_damage(const Balance& b, float value, int damage, float lost) {
+    if (value <= 0) return damage;
+    return int(double(damage) * (1.0 + double(lost * value * 0.01f) * b.f(bal::TollwutFactor)));
+}
+
+bool open_wound(Random& r, const CombatBlock& attacker) {
+    const bool first = attacker.wound_ten && r.roll(0, 100) <= attacker.wound_ten;
+    const bool second = attacker.wound_six && r.roll(0, 100) <= attacker.wound_six;
+    return first || second;
+}
+
+bool swooping_type(int type) {
+    return type == 35 || type == 45 || type == 47 || (type >= 57 && type <= 62) || type == 68 || type == 70 ||
+           (type >= 96 && type <= 98);
+}
+
+int terror_level(const Balance& b, Difficulty d, float value, int level) {
+    if (value <= 0) return 0;
+    const int percent = int(std::floor(value + float(b.i(bal::SchreckenBase)) / difficulty_factor(d) + 0.5f));
+    return std::clamp(int(std::floor(double(percent) * 0.01f * level + 0.5)), 0, 100);
 }
 
 float critical_chance(float v) {

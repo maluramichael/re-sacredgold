@@ -194,7 +194,7 @@ Nicht umgesetzt: der Qualitätsdurchgang (der Schlüssel wirkt nur auf die Typwa
 
 `SetIndex` aus sets.bin (Teil → Set), Zählung verschiedener Typen über die 19 Plätze und die Sockel, Set 23 (5101..5106) auch im Rucksack (OS `0x5711F0`). Die Boni sind eine Verzweigung über die Sets in der Exe (`0x571710`, Sprungtabelle `0x578DC0`); die Zeilen stehen in `rules/item_sets.cpp`, übernommen aus OS sets.md §3, dazu von den Lesern der Zählung (§4) kritischer Treffer (`0x56E8CC`), Glück (`0x564A60`) und Erfahrung (`0x57DDE3`). D ist 1,0 / 1,34 / 1,67 / 2,0 / 2,34. Nur der Held bekommt sie (`HeroCharacter::count_sets`, `compute_hero_block`); Reihenfolge: Items, Sets, Fertigkeiten. Dazu das Übergewicht einer Art (`0x5711F0`): mehr als 7 (physisch) bzw. 5 Stücke geben 15 % auf den Faktor des Widerstands.
 
-Offen (wirkt nicht und wird im Tooltip nicht gezeigt): Schaden gegen Gegnerklassen (Sets 1, 5, 54, 58), D gegen Fernkämpfer (28), offene Wunden, Betäubung, Magieabwehr, die Wirkungen 842, 856, 863, 866, 867, die Merker in `+0x148` (Sets 3, 39 bis 65), die Fertigkeitskurven der Sets 46 und 48, das Aussehen (23, 26). Vermutet: Set 42 hebt nur 1030 bis 1037 (der andere Zweig hängt am Bit `0x2000` der Kreatur), die Sets 33 bis 38 rechnen mit den Attributen nach Items und Sets.
+Offen (wirkt nicht und wird im Tooltip nicht gezeigt): Schaden gegen Gegnerklassen (Sets 1, 5, 54, 58), D gegen Fernkämpfer (28), Betäubung und die Setanteile von 842, 856, 866 und 867, die Merker in `+0x148` (Sets 3, 39 bis 65), die Fertigkeitskurven der Sets 46 und 48, das Aussehen (23, 26). Vermutet: Set 42 hebt nur 1030 bis 1037 (der andere Zweig hängt am Bit `0x2000` der Kreatur), die Sets 33 bis 38 rechnen mit den Attributen nach Items und Sets.
 
 Item bonuses (`sum_items` in `rules/item_sums.cpp`, switch at `0x57A59C`, tables `0x57D5F4` and `0x57D578`): 805 to 808 apart by the bits `0x2000` (spells), `0x4000` (weapons) and `0x8000` (resistance) of the condition; 813/814 on the regeneration of the arts, 840 luck, 843 experience, 859 critical hit, effects below 200 and from 1000 on as bonus levels of that art (`0x57AC6E`, `HeroArt::temp_level`). The effects for everything of a kind read no bit of the condition but class and foe:
 
@@ -209,7 +209,52 @@ Item bonuses (`sum_items` in `rules/item_sums.cpp`, switch at `0x57A59C`, tables
 | 860 | + v % on the factor of all four damages, weapons and spells | `0x57AC29` |
 | 864 | animals are foes of the hero, see [module-combat.md](module-combat.md) "Seiten" | `0x57A9AD` |
 
-Tests `rules_item_bonus_*` and `combat_item_bonus_*`. Open: the effects of the strike and the kill (841, 842, 846, 852 to 857, 861 to 863, 865 to 867; the switch only sets bit `0x40` of `+0x2B7` for them) and bonuses against classes of foes.
+Tests `rules_item_bonus_*` and `combat_item_bonus_*`. Bonuses against specific opponent classes remain open.
+
+### Effects on a strike or kill
+
+The 2.28 getter at `0x570ED0` reads worn items and sockets when bit 0x40 at +0x2B7 is set.
+Alchemy (868) does not set that bit itself. The following addresses are in Sacred.exe.
+See `rules_strike_items`, `combat_item_leech` and `combat_item_split_gold`.
+
+* A weapon hit draws for stun (862, `0x56D685`, 100 faces) even at zero chance.
+  Success holds the victim for half a second. Gold protection (866, `0x56D805`) then draws
+  on 101 faces for a positive value, capped at 40 through 80 by difficulty.
+  Gold buys damage before the player's cap. Missing life raises the rounded damage through
+  867 (`0x56E16C`) before a critical hit.
+* After the critical roll, 846 (`0x56F01B`) can split a creature once. Both bodies get
+  half its current life plus one. The second body joins after the creature loop to keep
+  references valid. The gold pile (856, `0x56F679`) uses up to three coin flips for
+  its type and cannot exceed damage or remaining life.
+* At `0x5706F8`, 842 truncates the damage share and the Painkiller percentage separately,
+  adds the result to the blow and leaves the attacker at least one life. Leech (841,
+  `0x5708D3`) uses at most the victim's remaining life, scales by 100/80/70/60/50 percent
+  and falls off with distance. Periodic damage has no leech.
+* Surviving victims roll separately for sets 31/5 or 60/3 and 40/2 or 48/4
+  (`0x535183`, `0x535261`). A draw from 0 through 100 at most the truncated
+  difficulty factor times 10 or 6 starts effect 23. It deals a tenth of the integer
+  blow per second for 10 times the difficulty factor in seconds. Item 857 stays inactive.
+  Set 61 with four pieces and filled sockets rolls next (`0x53533D`). It creates
+  spell 5, object 778, at a third of the hero's level. The engine limits the cascade
+  to 32 live or queued projectiles.
+* On a lethal blow, the engine accounts for the two hit voice draws (`0x532161`)
+  before checking for an undead rise. Surviving hits keep the existing combat sequence. The death line (`0x533504`) takes the same two before
+  loot, even for a forced line. Both calls draw chance and pitch before looking
+  up the creature profile (`0x68530F`, `0x685318`). See `combat_combos` and
+  `combat_item_exorcism`.
+* Exorcism (863, `0x532D39`) precedes the undead rise roll. At `0x532E3C` a successful
+  rise keeps types 48, 80, 81, 142 and 143 once. A warrior (32) changes to 113 or 116
+  on successive one-in-three draws, otherwise 112. Further rises advance through
+  114 or 117 to 115. The death reward waits until the last body.
+  At `0x533C9D` the death draws 0 through 1000 even with the shipped threshold
+  of zero at Balance +0x7A8. After normal loot, 868 (`0x5346BE`) draws on 100 faces and uses potion row 5
+  after the usual row draws (`0x43B1A0`).
+* Terror (852, `0x5903F0`, `0x5474A7`) compares a foe's bronze level with a share
+  of the hero's level. Map sight (853, `0x6CE97A`) adds eight units per point.
+  Light (865, `0x54A9CC`) adds a percentage to the hero's light radius.
+  Stonewall (861, `0x55DB55`) resists knockback. The trap for flyers (855,
+  `0x4E2618`, `0x4E26F1`) grounds the flyer and rolls for a cage. The engine
+  uses the melee hit for the pass and does not simulate the flight path.
 
 Runen (`rules/runes.cpp`, OS arts.md "The runes", `0x5CD100`): Anforderungen, Klasse in den Kunsttabellen, Kunst auf Stufe 0 anlegen und um 1 heben (`0x580750`, `0x581F80`), Partnerkunst der Vampirin und des Dämons (`0x891154`). Belegt (Test `rules_rune_reading`): 5570 lehrt 1070, 5569 hebt 1071 auf 2, 5553 bleibt der Seraphim. Offen: die Wartezeit einer neu gelernten Kunst (im Original so lang wie der Zuwachs von Stufe 0 auf 1).
 

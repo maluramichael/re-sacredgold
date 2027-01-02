@@ -77,6 +77,7 @@ constexpr uint32_t ITThrowCountBonusChamp = 0x1250, ITThrowCountBonusBoss = 0x12
 constexpr uint32_t ITBonusBoss = 0x1258, ITBonusChamp = 0x125C, SlotProbBonusMerchant = 0x1260;
 constexpr uint32_t TollwutFactor = 0x1268, MPThrowfactor = 0x126C, SchreckenBase = 0x1278;
 constexpr uint32_t Painkiller = 0x12B8, Leechfactor = 0x12BC;
+constexpr uint32_t kLeechOffset = 0x12C0, kLeechMinimum = 0x12C4, kLeechWithDist = 0x12C8;
 constexpr uint32_t DropQuality = 0x1318, DaemonDamageBonus = 0x131C;
 }  // namespace bal
 

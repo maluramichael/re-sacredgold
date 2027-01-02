@@ -163,7 +163,8 @@ struct CreatureFight {
     double order_x = 0, order_y = 0;  // letztes Laufziel
     double ring = 0;                  // Lebensring sichtbar bis (Spielzeit)
     rules::RegenAccumulator regen;
-    uint32_t voice = 0;   // Tonprofil der Stimme (0 keins)
+    uint32_t voice = 0;  // Tonprofil der Stimme (0 keins)
+    bool split = false, rising = false, risen = false, swoop = false;
     int size = 130;       // Größe des Typs für die Reichweite (0x4DBC60)
     uint32_t target = 0;  // Gegner dieser Kreatur: 0 der Held, sonst eine Kreatur (Attack 92); Spielstand CTGT
     CasterState cast;
@@ -462,6 +463,7 @@ private:
     void hero_strike_hits(Creature* target);
     void hero_approach(Creature& t, double dt, bool tick, bool chain);
     void hero_follow(const Creature& t, double dt);
+    void update_corpse(Creature& c, CreatureFight& f);
     void update_creature(Creature& c, CreatureFight& f, double dt, bool tick, bool look);
     // Where the foe of a creature stands, how near she has to come to strike and whether the foe is lost.
     struct FoeSpot {
@@ -478,6 +480,12 @@ private:
     void hero_start_strike(uint32_t target);
     // art: Treffer einer Kampfkunst oder eines Zaubers (spell: ohne Waffentöne), ohne Reichweitenprobe.
     // arrow > 0: ein Pfeil mit diesem Schadensfaktor, ohne Reichweitenprobe.
+    void strike_items(Creature& c, CreatureFight& f, rules::StrikeResult& hit, const rules::StrikeContext& ctx);
+    void land_flyer(Creature& c, CreatureFight& f);
+    void split_target(const Creature& c, CreatureFight& f);
+    void finish_splits();
+    bool undead_rises(Creature& c, CreatureFight& f, const rules::StrikeResult& hit, bool special);
+    bool terror(Creature& c, CreatureFight& f, int bronze);
     void hero_land_hit(Creature& target, const rules::StrikeContext* art = nullptr, float arrow = 0);
     void creature_start_strike(Creature& c, CreatureFight& f, bool chained);
     void creature_land_hit(Creature& c, CreatureFight& f);
@@ -567,6 +575,11 @@ private:
     std::unique_ptr<HeroArts> arts_;
     std::unique_ptr<CreatureSpells> spells_;
     HeroFight hero_;
+    struct Split {
+        int type, level, floor, health;
+        double x, y;
+    };
+    std::vector<Split> splits_;
     std::unordered_map<uint32_t, CreatureFight> fights_;
     // Kennung und Platz in Population::creatures(), nach Kennung sortiert.
     mutable std::vector<std::pair<uint32_t, size_t>> index_;

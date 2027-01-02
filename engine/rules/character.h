@@ -131,7 +131,16 @@ struct AllArtsBonus {
     int every = 0, spells = 0, weapon_arts = 0;
 };
 
+struct ItemEffects {
+    float leech = 0, sacrifice = 0, split = 0;
+    float terror = 0, sight = 0, cage = 0, gold = 0;
+    float stonewall = 0, stun = 0, exorcism = 0;
+    float light = 0, gold_shield = 0, rage = 0, alchemy = 0;
+};
+
 struct CombatBlock {
+    ItemEffects effects;
+    int wound_ten = 0, wound_six = 0, fireball_chance = 0;
     int level = 1;
     bool hero = false;
     int creature_type = 0;

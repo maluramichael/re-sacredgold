@@ -82,8 +82,10 @@ WorldLight world_light(const game::View& v, game::GameSession& s, const std::vec
         if (l.x + l.radius >= x0 && l.x - l.radius <= x1 && l.y + l.radius >= y0 && l.y - l.radius <= y1)
             lights.push_back(l);
     const double lift = s.game().hero_height() * game::kModelPixels * game::kViewCos;
+    const int radius = hero_light_radius(hero_class, torch, light.night, light.dungeon);
+    const float bonus = s.has_character() ? s.character().block().effects.light : 0;
     lights.push_back({game::units_to_px_x(h.x, h.y), game::units_to_px_y(h.x, h.y) - lift,
-                      hero_light_radius(hero_class, torch, light.night, light.dungeon)});
+                      int(radius + double(radius) * bonus * 0.01f)});
     if (const int glow = s.has_combat() ? s.combat().arts().art_light() : 0)  // art 20
         lights.push_back({lights.back().x, lights.back().y, glow});
     return light;

@@ -16,11 +16,14 @@
 #include "assets/vfs.h"
 #include "check.h"
 #include "flow/soundtrack.h"
+#include "game/arts.h"
 #include "game/combat.h"
+#include "game/creature_spells.h"
 #include "game/fill_packs.h"
 #include "game/hero_character.h"
 #include "game/session.h"
 #include "gamedata/gamedata.h"
+#include "hud/map_view.h"
 #include "interact/interaction.h"
 #include "model/mdl.h"
 #include "model/outfit.h"
@@ -126,6 +129,21 @@ struct Fixture {
         c->hostile = false;
         c->flags = 0;
         c->fighting = true;
+    }
+    uint32_t weapon_test(uint32_t first, uint32_t second = 0, int type = 512) {
+        auto& inv = ch().inventory();
+        game::InventoryItem sword;
+        check(inv.remove(inv.equipped(rules::kRightHand), &sword), "Take the starting sword");
+        sword.values.bonus_effect[0] = first;
+        sword.values.bonus_effect[1] = second;
+        sword.values.bonus_value[0] = first == 863 ? 10000 : 101;
+        sword.values.bonus_value[1] = 101;
+        check(inv.add_equipped(sword, rules::kRightHand) != 0, "Equip the modified sword");
+        ch().refresh();
+        constexpr bool kHostile = true;
+        const uint32_t target = spawn(type, kHostile, 3);
+        hold(target);
+        return target;
     }
     bool alive(uint32_t id) {
         const game::CreatureFight* f = combat().fight(id);
@@ -550,6 +568,86 @@ SACRED_TEST_DATA(combat_motions) {
     const game::MotionTiming wolf = am.fight_timing("WOLF", game::FightMotion::Attack, 0, 0);
     std::printf("     Wolf: Angriff %.3f s Treffer %.3f Faktor %.3f\n", wolf.duration, wolf.hit, wolf.speed);
     check(wolf.valid && wolf.hit > 0, "Angriffsbewegung des Wolfs");
+}
+
+SACRED_TEST_DATA(combat_item_flyer) {
+    Fixture f(game_dir, 2026);
+    f.clear_around(1500);
+    const uint32_t lizard = f.weapon_test(855, 0, 35);
+    auto* flyer = f.combat().ensure(lizard);
+    flyer->phase = game::CreatureFight::Phase::Strike;
+    flyer->hit_at = 0;
+    flyer->swoop = true;
+    f.run(0.15);
+    check(!flyer->swoop && f.combat().arts().holds(lizard), "855 grounds and cages a swooping flight lizard");
+}
+
+SACRED_TEST_DATA(combat_item_exorcism) {
+    for (const int effect : {0, 863}) {
+        Fixture f(game_dir, 2026);
+        f.clear_around(1500);
+        const uint32_t skeleton = f.weapon_test(effect, 0, 32);
+        f.combat().ensure(skeleton)->health = 1;
+        f.combat().attack_until_dead(skeleton);
+        for (int i = 0; i < 600 && !f.combat().stats().hero_hits; ++i) f.step();
+        const int body = f.creature(skeleton)->type;
+        check(effect ? body == 32 && f.combat().stats().kills == 1 : body == 112 && f.combat().fight(skeleton)->rising,
+              fmt("863 before the warrior rise roll, effect %d, body %d", effect, body));
+    }
+}
+
+SACRED_TEST_DATA(combat_item_sight_stonewall) {
+    Fixture f(game_dir, 2026);
+    f.clear_around(1500);
+    const uint32_t wolf = f.weapon_test(853, 861);
+    auto* target = f.creature(wolf);
+    target->hostile = true;
+    target->x = f.hero().x + 900;
+    target->y = f.hero().y;
+    const auto map = hud::collect_map_scene(*f.s, f.in.get(), 720);
+    check(std::any_of(map.dots.begin(), map.dots.end(),
+                      [&](const auto& dot) { return dot.x == target->x && dot.y == target->y; }),
+          "853 shows a hostile creature beyond the normal day radius");
+    game::Combat::HeroHit hit;
+    hit.attacker = wolf;
+    hit.knock = 50;
+    hit.hold = 3;
+    f.combat().random().seed(115);
+    const auto x = f.hero().x;
+    f.combat().apply_remote_hit(hit);
+    check(f.hero().x == x && !f.combat().spells().hero_held(), "861 blocks both knockback and its hold");
+}
+
+SACRED_TEST_DATA(combat_item_split_gold) {
+    Fixture f(game_dir, 2026);
+    f.clear_around(1500);
+    const uint32_t wolf = f.weapon_test(846, 856);
+    auto* victim = f.combat().ensure(wolf);
+    victim->block.max_health = victim->health = 10000;
+    const auto count = f.s->population().creatures().size();
+    f.combat().attack_until_dead(wolf);
+    for (int i = 0; i < 600 && !f.combat().stats().hero_hits; ++i) f.step();
+    check(f.combat().fight(wolf)->split && f.s->population().creatures().size() == count + 1,
+          "846 splits a target once");
+    check(f.combat().stats().drops == 1, "856 drops gold before a kill");
+    auto& arts = f.combat().arts();
+    for (int i = 0; i < 10000; ++i) arts.queue_set_fireball(wolf);
+    constexpr bool kBetweenTicks = false;
+    arts.tick(0.001, kBetweenTicks);
+    check(arts.visuals().size() == 32, "Set 61 limits ten thousand requests to 32 live missiles");
+}
+
+SACRED_TEST_DATA(combat_item_leech) {
+    Fixture f(game_dir, 2026);
+    f.clear_around(1500);
+    const uint32_t wolf = f.weapon_test(841);
+    f.combat().attack_until_dead(wolf);
+    for (int i = 0; i < 600 && !f.combat().stats().hero_hits; ++i) {
+        f.ch().set_health(30);
+        f.step();
+    }
+    check(f.combat().stats().hero_hits == 1, "The sword hit");
+    check(f.ch().health() > 31, "841 heals the attacker on the hit");
 }
 
 SACRED_TEST_DATA(combat_hero_kills) {

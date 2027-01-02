@@ -170,9 +170,20 @@ std::vector<SetBonus> active_set_bonuses(int set, int count, bool sockets_full) 
 
 SetSums set_sums(const std::unordered_map<int, int>& counts, Difficulty d, const std::vector<int>& full) {
     SetSums s;
+    const auto wears = [&](int set, int pieces) {
+        const auto it = counts.find(set);
+        return it != counts.end() && it->second >= pieces;
+    };
+    // 0x535183, 0x535261: one draw per group, even when both sets qualify.
+    if (wears(61, 4)) {
+        s.exorcism = 0.15f * difficulty_factor(d);
+        if (std::find(full.begin(), full.end(), 61) != full.end()) s.fireball_chance = int(15 * difficulty_factor(d));
+    }
+    if (wears(54, 7)) s.exorcism += 0.3f * difficulty_factor(d);
+    if (wears(31, 5) || wears(60, 3)) s.wound_ten = int(10 * difficulty_factor(d));
+    if (wears(40, 2) || wears(48, 4)) s.wound_six = int(6 * difficulty_factor(d));
     for (const SetBonus& b : kRows) {
-        const auto it = counts.find(b.set);
-        if (it == counts.end() || it->second < b.pieces) continue;
+        if (!wears(b.set, b.pieces)) continue;
         if (b.sockets && std::find(full.begin(), full.end(), int(b.set)) == full.end()) continue;
         const float v = set_bonus_value(b, d);
         const size_t p = b.param < kDamageKinds ? b.param : 0;

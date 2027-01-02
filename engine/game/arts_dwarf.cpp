@@ -512,7 +512,8 @@ void HeroArts::tick_dwarf() {
         }
         if (now_ >= it->next) {
             it->next = now_ + 1.0;
-            sure_strike(it->id, it->damage);
+            constexpr bool kPeriodic = true;
+            sure_strike(it->id, it->damage, kPeriodic);
         }
         ++it;
     }

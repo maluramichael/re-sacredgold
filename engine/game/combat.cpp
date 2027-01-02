@@ -65,6 +65,12 @@ constexpr double kHitReachPlayer = 1.5, kHitReachCreature = 3.0;
 // Stimme getroffen: CRITICALHIT, wenn das Ziel unter 26 % Leben hat (sound.md "The fight's sounds").
 constexpr double kCriticalVoice = 0.26;
 
+// 0x68530F, 0x685318 draw chance and pitch before profile lookup, even for a forced line.
+void roll_creature_voice(rules::Random& random) {
+    random.next();
+    random.below(10);
+}
+
 bool is_down(const CreatureFight& f) {
     return f.phase == CreatureFight::Phase::Dying || f.phase == CreatureFight::Phase::Dead;
 }
@@ -985,6 +991,7 @@ void Combat::update(double dt) {
                 if (!f) f = ensure(c.id);
                 const rules::DifficultyRules dr = rules::difficulty_rules(balance_, difficulty_);
                 const int bronze = f ? rules::bronze_level(f->level, dr.off_level_proz, dr.base_off_level) : 1;
+                if (f && terror(c, *f, bronze)) continue;
                 if (f &&
                     (f->block.champion || f->block.boss || rules::creature_engages(balance_, bronze, hero_level())) &&
                     sees(c)) {
@@ -1003,6 +1010,7 @@ void Combat::update(double dt) {
         }
         update_creature(c, *f, dt * c.time_factor, tick, look);
     }
+    finish_splits();
     // Kampfzustände entfernter Kreaturen (Sektor verlassen, Leiche verschwunden) löschen.
     for (auto it = fights_.begin(); it != fights_.end();) {
         if (slot_of(it->first) == SIZE_MAX) {
@@ -1258,10 +1266,8 @@ void Combat::hero_land_hit(Creature& c, const rules::StrikeContext* art, float a
         return;
     }
     rules::StrikeResult res = rules::resolve_strike(balance_, random_, hero_block(), f->block, ctx);
-    // Kritischer Treffer 859 aus Items und Sets (gewürfelt nur, wenn der Held die Wirkung hat; Zauber ohne).
-    if (res.hit && !spell && hero_block().critical > 0 &&
-        rules::roll_rare_effect(random_, rules::critical_chance(hero_block().critical)))
-        res.damage = rules::critical_damage(random_, res.damage);
+    ctx.distance = int(d);
+    if (res.hit) strike_items(c, *f, res, ctx);
     if (res.hit) res.damage = arts_->bloodlust_strike(res.damage);
     if (res.hit) arts_->frenzy_strike();
     if (cheat_kill_) {
@@ -1288,9 +1294,15 @@ void Combat::hero_land_hit(Creature& c, const rules::StrikeContext* art, float a
     numbers_.push_back(n);
     emit(CombatEvent::Kind::Hit, 0, c.id, res.damage, c.x, c.y, c.floor, weapon_profile, 1);
     if (f->health <= 0) {
+        roll_creature_voice(random_);  // hit line at 0x532161 before the undead and DEATH rolls
+        if (undead_rises(c, *f, res, !spell && (art || arrow > 0))) return;
         kill(c, *f, Slayer::Hero);
         return;
     }
+    if (!ctx.periodic && rules::open_wound(random_, hero_block()))
+        arts_->wound(c.id, res.damage, 10 * rules::difficulty_factor(difficulty_));
+    if (hero_block().fireball_chance && random_.below(100) < hero_block().fireball_chance)
+        arts_->queue_set_fireball(c.id);
     const bool low = double(f->health) < kCriticalVoice * double(f->block.max_health);
     if (f->voice) emit(CombatEvent::Kind::Hit, 0, c.id, 0, c.x, c.y, c.floor, f->voice, low ? 3 : 2);
     if (f->phase != CreatureFight::Phase::Strike) f->hit_clip = 0;
@@ -1311,6 +1323,7 @@ void Combat::kill(Creature& c, CreatureFight& f, Slayer by) {
     const bool by_hero = by == Slayer::Hero;
     if (by_hero) ++stats_.kills;
     s_.events().emit(events::Kill{c.type, f.level, by_hero && !killer_player_, f.block.boss, f.block.champion});
+    roll_creature_voice(random_);  // DEATH at 0x533504 precedes the drops
     if (f.voice)
         emit(CombatEvent::Kind::Death, 0, c.id, 0, c.x, c.y, c.floor, f.voice, 7);
     else
@@ -1377,7 +1390,10 @@ void Combat::reward(Creature& c, const CreatureFight& f, const CreatureRecord& r
     const RemoteHero* killer = killer_player_ ? remote_hero(killer_player_) : nullptr;
     dc.hero_level = killer ? killer->block.level : hero_level();
     dc.hero_class = killer ? int(killer->hero_class) : s_.character().hero_class();
-    if (!killer) dc.hero_skills = s_.character().requirements().skills;
+    if (!killer) {
+        dc.hero_skills = s_.character().requirements().skills;
+        dc.alchemy = hero_block().effects.alchemy;
+    }
     dc.exp_b = rec.exp_b;
     dc.boss = f.block.boss;
     dc.champion = f.block.champion;
@@ -1399,7 +1415,7 @@ void Combat::reward(Creature& c, const CreatureFight& f, const CreatureRecord& r
         dc.script_item = uint32_t(sd->item);
         dc.script_chance = sd->chance;
     }
-    for (const rules::DropItem& d : rules::roll_drops(loot_, random_, dc)) lay_down(c, d);
+    for (const rules::DropItem& d : rules::kill_drops(loot_, random_, dc)) lay_down(c, d);
     pay_experience(c, f, rec, killer);
 }
 
@@ -1504,6 +1520,17 @@ void Combat::respawn() {
     emit(CombatEvent::Kind::Respawn, 0, 0, hero_health(), h.x, h.y, h.floor);
 }
 
+void Combat::update_corpse(Creature& c, CreatureFight& f) {
+    if (f.rising && f.phase_time > 4.0) {
+        f.health = (std::max)(1, f.block.max_health / (2 + random_.below(3)));
+        f.rising = false;
+        rise(c, f);
+        return;
+    }
+    // Leiche verschwindet nach 20 s ab dem Tod (Todesbewegung eingerechnet).
+    if (!body_held(c) && f.phase_time + f.death_len / s_.types().clip_rate() >= kCorpseVanish) c.gone = true;
+}
+
 void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick, bool look) {
     (void)look;
     f.phase_time += dt;
@@ -1518,8 +1545,7 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
             }
             return;
         case CreatureFight::Phase::Dead:
-            // Leiche verschwindet nach 20 s ab dem Tod (Todesbewegung eingerechnet).
-            if (!body_held(c) && f.phase_time + f.death_len / s_.types().clip_rate() >= kCorpseVanish) c.gone = true;
+            update_corpse(c, f);
             return;
         case CreatureFight::Phase::Idle:
             return;
@@ -1611,6 +1637,10 @@ void Combat::update_strike(Creature& c, CreatureFight& f, const FoeSpot& foe) {
         } else {
             creature_land_hit(c, f);
             if (hero_dead()) return;
+            if (f.swoop) {
+                land_flyer(c, f);
+                return;
+            }
         }
     }
     if (f.phase_time >= f.strike_len) end_strike(c, f, foe);
@@ -1648,6 +1678,8 @@ void Combat::decide_engaged(Creature& c, CreatureFight& f, const FoeSpot& foe) {
     if (try_flee(c, f, foe.dist, creature_class)) return;
     const bool confused = arts_->confused(c.id);  // it comes on and stands, no strike and no cast (0x4E0509)
     if (!confused && spells_->decide(c, f, foe.dist, foe.reach)) return;
+    if (!f.target && !f.swoop && hero_block().effects.cage > 0 && rules::swooping_type(c.type))
+        f.swoop = random_.below(4) == 3;
     if (foe.dist > foe.reach + 15.0) {
         // Herankommen (fight.md "Places"): Ziel ist der Ort des Helden, neu, wenn er sich weiter als 20 bewegt hat.
         const bool moved = dist(f.order_x, f.order_y, foe.x, foe.y) > 20.0;
@@ -1773,7 +1805,9 @@ void Combat::creature_land_hit(Creature& c, CreatureFight& f) {
     ctx.difficulty = difficulty_;
     ctx.defender_player = true;
     ctx.attacker_weapon = creature_weapon(c) != 0;
+    ctx.gold = s_.character().inventory().gold();
     const rules::StrikeResult res = rules::resolve_strike(balance_, random_, f.block, hero_block(), ctx);
+    if (res.gold_spent) s_.character().inventory().spend_gold(res.gold_spent);
     hero_.fight_until = (std::max)(hero_.fight_until, time_ + 2.0);
     if (!res.hit) {
         emit(CombatEvent::Kind::Parade, c.id, 0, 0, h.x, h.y, h.floor, creature_weapon_profile(c), 2);

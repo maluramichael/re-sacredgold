@@ -123,7 +123,8 @@ struct DropContext {
     Difficulty difficulty = Difficulty::Bronze;
     int luck = 0;           // Wirkung 840
     int fight_minutes = 0;  // Minuten in Kampfhaltung seit dem letzten Tod
-    int greed = 0;          // Zwerg, Kunst 55
+    float alchemy = 0;
+    int greed = 0;  // Zwerg, Kunst 55
     bool player_kill = true;
     uint32_t creature_id = 0;
     DropMemory* memory = nullptr;  // ohne: jede Tötung für sich
@@ -157,6 +158,7 @@ struct DropItem {
 // rand() % 1000 < P, Qualitätsschlüssel, Art (Trank 180, Gold 300, Waffe 330, Rüstung 880 Promille, sonst
 // Schmuck), Typwahl, Erzeugung.
 std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropContext& c);
+std::vector<DropItem> kill_drops(const LootTables& t, Random& r, const DropContext& c);
 
 // Einzelteile, auch für Tests:
 // Qualitätsschlüssel 0..17 (0x5C... "One pass: quality key"): u = R(1, 10000), Summe floor(w_k m g + 0,5).
@@ -168,6 +170,6 @@ int drop_lo_level(int creature_level, int off_level_proz, int base_off_level);
 int drop_item_level(Random& r, int key, int creature_level, int off_level_proz, int base_off_level);
 // Trank (0x43B1A0): Zeile 5 (Heilung) in 601 von 1000, sonst R(first_row, 4) (Beute 0, Händler 2); Spalte nach
 // Schwierigkeit.
-uint32_t roll_potion(Random& r, Difficulty d, int first_row = 0);
+uint32_t roll_potion(Random& r, Difficulty d, int first_row = 0, bool healing = false);
 
 }  // namespace sacred::rules

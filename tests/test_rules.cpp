@@ -21,6 +21,7 @@
 #include "rules/inventory.h"
 #include "rules/item_rules.h"
 #include "rules/item_sets.h"
+#include "rules/item_sums.h"
 #include "rules/loot.h"
 #include "rules/random.h"
 
@@ -518,6 +519,83 @@ SACRED_TEST_DATA(rules_kill_experience) {
 }
 
 // ----- Erster Kampf (S9): Würfe und Stufen wie in der Exe --------------------------------------------------
+
+SACRED_TEST_DATA(rules_strike_alchemy) {
+    const LootTables tables(data(game_dir));
+    DropContext kill;
+    kill.creature_type = 76;
+    int potions = 0;
+    for (uint32_t seed = 1; seed <= 64; ++seed) {
+        Random normal(seed), enchanted(seed);
+        normal.roll(0, 1000);
+        const auto drops = roll_drops(tables, normal, kill);
+        const bool healing = normal.below(100) < 25;
+        kill.alchemy = 10000;
+        const auto extra = kill_drops(tables, enchanted, kill);
+        if (!healing) {
+            check(extra.size() == drops.size(), "868 misses do not add a drop");
+            check(normal.state() == enchanted.state(), "868 misses consume only the usual kill roll");
+            continue;
+        }
+        check(extra.size() == drops.size() + 1 && extra.back().type == 5171, "868 adds a bronze healing potion last");
+        roll_potion(normal, kill.difficulty);
+        check(normal.state() == enchanted.state(), "868 keeps the ordinary potion draws before forcing row five");
+        ++potions;
+    }
+    check(potions > 0 && potions < 64, "868 covers hits and misses");
+}
+
+SACRED_TEST_DATA(rules_strike_items) {
+    const GameData& g = data(game_dir);
+    const Balance b(g.balance);
+    const auto bronze = Difficulty::Bronze;
+    ItemValues item;
+    std::vector<SkillSlot> skills;
+    const auto effect = [&](uint32_t id) {
+        item.bonus_effect[0] = id;
+        item.bonus_value[0] = 50;
+        return sum_items({&item}, 1, {}, skills).effects;
+    };
+    check(life_returned(b, bronze, effect(841).leech, {80, 1300}) == 20 &&
+              life_returned(b, Difficulty::Niobium, 50, {80, 1300}) == 10,
+          "841 distance and difficulty");
+    check(life_spent(b, effect(842).sacrifice, 101) == 49, "842 truncates twice with the float 0.01");
+    check(terror_level(b, bronze, effect(852).terror, 40) == 30, "852 includes the base at the hero's level");
+    check(effect(853).sight == 50 && effect(865).light == 50, "853 map sight and 865 light radius are independent");
+    check(swooping_type(35) && !swooping_type(512) && Random(1).below(101) < effect(855).cage,
+          "855 applies to a flight lizard, not a wolf");
+    check(Random(6).below(100) < item_chance(b, 861, 10000) && effect(861).stonewall == 50,
+          "861 stonewall uses the balance curve");
+    check(Random(6).below(100) < item_chance(b, 863, 10000) && effect(863).exorcism == 50,
+          "863 exorcism precedes the rise roll");
+    check(rage_damage(b, effect(867).rage, 100, 0.5f) == 125, "867 half life lost adds a quarter");
+    check(effect(868).alchemy == 0, "868 does not set the marker");
+    item.bonus_effect[1] = 841;
+    check(effect(868).alchemy == 50 && item_chance(b, 868, 10000) == 25, "868 with a marker caps at 25");
+    CombatBlock by, to;
+    by.effects.stun = effect(862).stun * 100;
+    to.effects.gold_shield = effect(866).gold_shield;
+    StrikeContext ctx;
+    ctx.no_roll = ctx.attacker_weapon = true;
+    ctx.gold = 5;
+    Random r(6), order(6);
+    const StrikeResult hit = resolve_strike(b, r, by, to, ctx);
+    order.next();
+    order.next();
+    order.next();
+    check(hit.stunned && hit.gold_spent == 5 && r.state() == order.state(),
+          "hit 58, then 862 rolls 73 of 100, then 866 rolls 21 of 101");
+    const SetSums sets = set_sums({{31, 5}, {60, 3}, {40, 2}, {48, 4}}, bronze);
+    by.wound_ten = sets.wound_ten;
+    by.wound_six = sets.wound_six;
+    Random wound(115), two(115);
+    two.next();
+    two.next();
+    check(by.wound_ten == 10 && by.wound_six == 6 && open_wound(wound, by) && wound.state() == two.state(),
+          "31/60 includes 10 and 40/48 still draws once");
+    check(set_sums({{61, 4}}, bronze).fireball_chance == 0 && set_sums({{61, 4}}, bronze, {61}).fireball_chance == 15,
+          "61 requires all three sockets");
+}
 
 SACRED_TEST_DATA(rules_strike_order) {
     const GameData& g = data(game_dir);

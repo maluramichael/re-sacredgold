@@ -276,6 +276,9 @@ public:
     int strikes() const { return strikes_; }
     // Restzeit, die eine Kreatur noch stillhält.
     double held_left(uint32_t creature_id) const;
+    void stun(uint32_t id, double seconds) { held_[id].hold_until = now_ + seconds; }
+    void queue_set_fireball(uint32_t id);
+    void wound(uint32_t id, int damage, double seconds);
     // The type a creature changed by the Wood Elf's 36 really has (its kill pays by it), -1 if it is not changed.
     int32_t changed_from(uint32_t creature_id) const;
     // Die lebenden Kreaturen, die diese Kunst gerufen hat (Kennungen), für Darstellung und Tests.
@@ -525,7 +528,7 @@ private:
     enum class StrikeRoll : uint8_t { Rolled, Sure };
     bool strike(uint32_t id, float factor, StrikeRoll roll = StrikeRoll::Rolled);
     void bowl_over(uint32_t flyer, double heading_x, double heading_y);
-    void sure_strike(uint32_t id, const float (&damage)[4]);
+    void sure_strike(uint32_t id, const float (&damage)[4], bool periodic = false);
     void spell_damage(int spell, int level, float (&damage)[4]) const;
     void knock(uint32_t id, double distance, double chance_level, bool scaled, double hold = 3.0);
     void sweep(double angle, double reach_percent, bool knocks);
@@ -688,6 +691,7 @@ private:
     std::vector<Later> later_;
     std::vector<Summon> summons_;
     std::map<uint32_t, Weak> weak_;
+    std::vector<uint32_t> set_fireballs_;
     std::vector<Dot> dots_;
     std::vector<uint32_t> kills_seen_;  // Tentakel: Kreaturen, deren Tod schon ein Tentakel aufrichtete
     std::vector<uint32_t> souls_seen_;  // Seelenfänger: Kreaturen, deren Tod schon eine Seele schickte

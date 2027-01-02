@@ -159,6 +159,60 @@ void add_effect(ItemSums& n, std::vector<SkillSlot>& skills, const Effect& e) {
         add_value(n, e);
 }
 
+void add_worn_effect(ItemEffects& n, uint32_t effect, float value) {
+    switch (effect) {
+        case 841:
+            n.leech += value;
+            break;
+        case 842:
+            n.sacrifice += value;
+            break;
+        case 846:
+            n.split += value;
+            break;
+        case 852:
+            n.terror += value;
+            break;
+        case 853:
+            n.sight += value;
+            break;
+        case 855:
+            n.cage += value;
+            break;
+        case 856:
+            n.gold += value;
+            break;
+        case 861:
+            n.stonewall += value;
+            break;
+        case 862:
+            n.stun += value;
+            break;
+        case 863:
+            n.exorcism += value;
+            break;
+        case 865:
+            n.light += value;
+            break;
+        case 866:
+            n.gold_shield += value;
+            break;
+        case 867:
+            n.rage += value;
+            break;
+        case 868:
+            n.alchemy += value;
+            break;
+        default:
+            break;
+    }
+}
+
+bool marks_effects(uint32_t effect) {
+    return (effect >= 840 && effect <= 843) || effect == 846 || (effect >= 852 && effect <= 859) ||
+           (effect >= 861 && effect <= 863) || (effect >= 865 && effect <= 867) || effect == 869;
+}
+
 }  // namespace
 
 PerKind dominance_bonus(const std::vector<const ItemValues*>& items) {
@@ -181,6 +235,7 @@ PerKind dominance_bonus(const std::vector<const ItemValues*>& items) {
 ItemSums sum_items(const std::vector<const ItemValues*>& items, int hero_class, const std::array<int, kAttributes>& a0,
                    std::vector<SkillSlot>& skills) {
     ItemSums n;
+    bool marked = false;
     for (const ItemValues* v : items) {
         if (!v) continue;
         for (int i = 0; i < kDamageKinds; ++i) {
@@ -193,12 +248,17 @@ ItemSums sum_items(const std::vector<const ItemValues*>& items, int hero_class, 
         for (int s = 0; s < 8; ++s) {
             const uint32_t effect = v->bonus_effect[s] & 0xFFFF;
             const int scale = int((v->bonus_effect[s] >> 16) & 0xFF);
-            if (effect == 0 || !bonus_counts(v->bonus_condition[s], hero_class)) continue;
+            if (effect == 0) continue;
             const float value =
                 scale ? scaled_bonus(v->bonus_value[s], attribute_by_byte(a0, scale)) : float(v->bonus_value[s]);
+            // 0x570ED0 without an opponent reads all slots. 868 alone never sets the marker at 0x57A5AC.
+            add_worn_effect(n.effects, effect, value);
+            if (!bonus_counts(v->bonus_condition[s], hero_class)) continue;
+            marked = marked || marks_effects(effect);
             add_effect(n, skills, {effect, v->bonus_condition[s], value});
         }
     }
+    if (!marked) n.effects = {};
     return n;
 }
 

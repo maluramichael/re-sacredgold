@@ -884,6 +884,7 @@ void HeroArts::reset() {
     kills_seen_.clear();
     zones_.clear();
     dots_.clear();
+    set_fireballs_.clear();
     visuals_.clear();
     fx_.clear();
     gun_shots_.clear();
@@ -1074,12 +1075,13 @@ bool HeroArts::strike(uint32_t id, float factor, StrikeRoll roll) {
 }
 
 // Sicherer Treffer eines Zaubers oder Geschosses (Ereignis 5, ohne Trefferwurf, 0x56B939).
-void HeroArts::sure_strike(uint32_t id, const float (&damage)[4]) {
+void HeroArts::sure_strike(uint32_t id, const float (&damage)[4], bool periodic) {
     if (damage[0] + damage[1] + damage[2] + damage[3] <= 0 || !alive(id) || !c_.attackable(id)) return;
     rules::StrikeContext ctx;
     ctx.difficulty = c_.difficulty();
     ctx.attacker_player = true;
     ctx.spell = true;
+    ctx.periodic = periodic;
     for (int k = 0; k < 4; ++k) ctx.fixed_damage[size_t(k)] = damage[k];
     Creature* t = c_.creature(id);
     const double tx = t->x, ty = t->y;
@@ -1856,6 +1858,17 @@ void HeroArts::tick(double dt, bool world_tick) {
     tick_special(dt, world_tick);
     tick_held(dt, world_tick);
     tick_areas();
+    for (const uint32_t id : set_fireballs_) {
+        const Creature* target = c_.creature(id);
+        if (!target || target->dead || target->gone) continue;
+        const int level = (std::max)(1, c_.hero_level() / 3);
+        float damage[4];
+        spell_damage(5, level, damage);
+        shoot_bolt(target->x, target->y, (std::min)(500.0, 150.0 + 10 * level), 2.0 + 0.5 * level, damage, false,
+                   0xffff7a1au, kSoundFireballHit);
+        bolts_.back().art = 5;
+    }
+    set_fireballs_.clear();
     for (Bolt& b : bolts_) fly_bolt(b, dt);
     bolts_.erase(std::remove_if(bolts_.begin(), bolts_.end(), [&](const Bolt& b) { return now_ >= b.until; }),
                  bolts_.end());

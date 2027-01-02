@@ -476,7 +476,7 @@ int drop_item_level(Random& r, int key, int creature_level, int off_level_proz, 
     return at_least_one(lo / 2, lo);
 }
 
-uint32_t roll_potion(Random& r, Difficulty d, int first_row) {
+uint32_t roll_potion(Random& r, Difficulty d, int first_row, bool healing) {
     static const uint32_t rows[6][3] = {{5169, 5143, 5138}, {5169, 5143, 5138}, {5168, 5142, 5137},
                                         {5170, 5144, 5139}, {5172, 5146, 5141}, {5171, 5145, 5140}};
     const int row = r.below(1000) < 601 ? 5 : r.roll(first_row, 4);
@@ -487,7 +487,7 @@ uint32_t roll_potion(Random& r, Difficulty d, int first_row) {
         col = r.below(2);
     else if (d == Difficulty::Gold)
         col = 1 + r.below(2);
-    return rows[row][col];
+    return rows[healing ? 5 : row][col];
 }
 
 namespace {
@@ -725,6 +725,18 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
             out.push_back(d);
         }
     }
+    return out;
+}
+
+std::vector<DropItem> kill_drops(const LootTables& t, Random& r, const DropContext& c) {
+    // 0x533C9D draws even with the shipped threshold of zero (Balance +0x7A8).
+    r.roll(0, 1000);
+    auto out = roll_drops(t, r, c);
+    const Balance b = t.balance();
+    // 0x5346BE after the ordinary drops. Row five is always a healing potion.
+    constexpr bool kHealing = true;
+    if (c.player_kill && r.roll(0, 99) < item_chance(b, 868, c.alchemy))
+        out.push_back(plain_item(t, DropItem::Potion, roll_potion(r, c.difficulty, 0, kHealing), cat::Potion));
     return out;
 }
 

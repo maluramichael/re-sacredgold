@@ -6,6 +6,7 @@
 
 #include "assets/texture.h"
 #include "core/image.h"
+#include "game/hero_character.h"
 #include "game/session.h"
 #include "gamedata/gamedata.h"
 #include "gfx/renderer.h"
@@ -75,8 +76,9 @@ void collect_dots(const game::GameSession& s, double day_minutes, MapScene& out)
     const game::Hero& h = s.game().hero();
     const game::SectorData* sector = const_cast<game::GameSession&>(s).store().peek(h.cell_x() >> 6, h.cell_y() >> 6);
     const int minute = int(day_minutes) % 1440;
-    const double sight =
+    const double base =
         sector && sector->ls.sector.dungeon ? kSightDungeon : (minute < 200 || minute > 1340 ? kSightNight : kSightDay);
+    const double sight = base + (s.has_character() ? 8 * s.character().block().effects.sight : 0);
     for (const game::Creature& c : s.population().creatures()) {
         if (c.gone) continue;
         if (c.type >= 163 && c.type <= 166) continue;  // Krebse und Fische

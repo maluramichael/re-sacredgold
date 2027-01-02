@@ -11,6 +11,7 @@
 #include "game/actors.h"
 #include "game/arts.h"
 #include "game/game.h"
+#include "game/hero_character.h"
 #include "game/session.h"
 #include "game/terrain.h"
 #include "gamedata/gamedata.h"
@@ -524,6 +525,7 @@ rules::StrikeResult CreatureSpells::roll_strike(const Missile& m, const Creature
     rules::StrikeContext ctx;
     ctx.difficulty = c_.difficulty();
     ctx.defender_player = true;
+    if (&defender == &c_.hero_block()) ctx.gold = s_.character().inventory().gold();
     std::copy(std::begin(m.damage), std::end(m.damage), ctx.fixed_damage.begin());
     // Without damages of its record the spell is the caster's own strike, with its hit chance.
     const bool own = m.damage[0] + m.damage[1] + m.damage[2] + m.damage[3] <= 0;
@@ -538,7 +540,9 @@ rules::StrikeResult CreatureSpells::roll_strike(const Missile& m, const Creature
         std::copy(std::begin(m.thing_high), std::end(m.thing_high), std::begin(by.damage_max));
         std::fill(std::begin(by.damage_factor), std::end(by.damage_factor), 1.0f);
     }
-    return rules::resolve_strike(c_.balance(), c_.random(), by, defender, ctx);
+    const auto res = rules::resolve_strike(c_.balance(), c_.random(), by, defender, ctx);
+    if (res.gold_spent) s_.character().inventory().spend_gold(res.gold_spent);
+    return res;
 }
 
 void CreatureSpells::missed(const Missile& m, uint32_t hero, uint32_t profile) {

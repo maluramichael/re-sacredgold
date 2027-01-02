@@ -243,7 +243,11 @@ void Combat::apply_remote_hit(const HeroHit& hit) {
         (spells_->defends(hit.attacker, hit.attacker_level) || arts_->turns_spell(hit.attacker_level, hit.damage)))
         return;
     hero_.fight_until = (std::max)(hero_.fight_until, time_ + 2.0);
-    if (hit.knock > 0) spells_->knock_hero(hit.attacker, hit.knock);
+    if (hit.knock > 0) {
+        const float stonewall = hero_block().effects.stonewall;
+        if (stonewall > 0 && random_.below(100) < rules::item_chance(balance_, 861, stonewall)) return;
+        spells_->knock_hero(hit.attacker, hit.knock);
+    }
     if (hit.hold > 0) spells_->hold_hero(hit.hold);
     if (hit.damage > 0) hero_takes_damage(hit.attacker, hit.attacker_level, hit.damage, hit.profile);
 }
