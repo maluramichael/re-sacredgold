@@ -192,7 +192,9 @@ Vermutet: der Sell-Term 15 L (s + 20) ist GoldXLev 300/20 (OS nennt GoldXLev und
 
 **Typwahl** (`0x5C7FA0`, `pick_type`, 08.12.2026, an der Exe gelesen): jeder Kandidat würfelt sein Zittern neu (`0x5C81ED`): bis Stufe 5 ist es 1, darüber R(1, k) mal R(1, k) mit k = min(3, h / 3), h = min(L, 28), das Produkt ohne Grenze (bis 9). Wort 39 höchstens h plus Zittern und höchstens L, Wort 40 höchstens der Schlüssel, `Weapon.pak +0x94` und `+0x99` unter h plus Zittern (nicht für die Kategorien 30 und 31 und nicht, wenn der Aufrufer sie überspringt). Die Untergrenze floor(h / 2 - 15) für `+0x99` (`0x5C8161`) ist bei h bis 28 immer 0 und wirkt nie. Nicht gewählt werden Setteile, Sätze mit Bit `0x100000` und Unikate (Bits 16 bis 19 alle gesetzt) der Vorlage 29 (`0x5C84B1` bis `0x5C85FE`). Letzter Zug: mit gefragter Klasse in einem von zwei Fällen einer der Kandidaten; sonst in einem von zwei Fällen bis zu drei Würfe, bis der Held am Rechner das Stück benutzen kann (`0x54ABE0`), der dritte gilt immer. Nicht umgesetzt: die Würfe, deren Ergebnis die Exe verwirft, und die Klassen aus Modellnamen (`0x440560`). Test `rules_first_levels`.
 
-Vereinfacht oder offen (vermutet): Einzigartige und Setteile (Schlüssel 0 und 1) siehe Abschnitt "Sets"; Listenboni (34 Listen bei `0x5E2310`) fehlen; der Qualitätsdurchgang (Verteilung der Bonusstufen, `0x5D2E40`), Klassen aus Modellnamen (`0x440560`), Bossschalter `0x533E2E`, Schätze `0x5516B0` und der Trank für Wirkung 868 sind nicht umgesetzt.
+**The bonus lists** (`0x5D4CE0`, `0x5E2310`, `0x5E3800`, 2027-01-02, read in the program; `rules/magic_bonus.cpp`): 140 of the 1,010 bonus entries of `wpmod.bin` name a list (word 3) in place of an effect. The program holds 34 of them, compiled in: 1 to 13 skills (600 + number), 14 to 34 combat arts and spells. One element is drawn with `rand() % count`, no roll for a list of one. On an item that every class may use the condition takes the hero type of the art (`0x52DBA0`). The value asks the effect of the entry, not the drawn one: a skill from a list grows by (level + 9) / word 4 like an art, not by word 5 (`0x5D4FE6`). Eight entries name neither an effect nor a list: the original writes a value that nothing reads, here the slot stays empty.
+
+Vereinfacht oder offen (vermutet): Einzigartige und Setteile (Schlüssel 0 und 1) siehe Abschnitt "Sets"; der Qualitätsdurchgang (Verteilung der Bonusstufen, `0x5D2E40`), Klassen aus Modellnamen (`0x440560`), Bossschalter `0x533E2E`, Schätze `0x5516B0` und der Trank für Wirkung 868 sind nicht umgesetzt.
 
 ## Händler
 
@@ -308,7 +310,7 @@ Mehrere Vektoren treffen nur, wenn die Rechnung wie auf dem x87 läuft (Steuerwo
 ## Offene Punkte
 
 - Waffenart → Waffenfertigkeit; Fertigkeit 11 auf Widerstände; Gift-Wert; Leben 204 auf Stufe 5 (OS) nicht erreicht.
-- Listenboni, Qualitätsdurchgang, Bossbeute, Schmied.
+- Qualitätsdurchgang, Bossbeute, Schmied.
 - Rest der Setwirkungen (Abschnitt Sets); Handkorrekturen `0x4293B0`/`0x429950` außer der Kennung.
 - Mehrspieler-Erfahrung, Gruppenteilung, Reittiere, Pferdewerte (HorseData), Itemwirkungen von Schlag und Tötung (Abschnitt Sets, "Item bonuses").
 - Klassen aus Modellnamen (Typwahl).

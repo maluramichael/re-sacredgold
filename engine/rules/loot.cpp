@@ -8,6 +8,7 @@
 #include "rules/combat.h"
 #include "rules/item_rules.h"
 #include "rules/item_sets.h"
+#include "rules/magic_bonus.h"
 
 namespace sacred::rules {
 
@@ -326,45 +327,6 @@ void roll_template_resist(Random& r, const WeaponModTemplate& t, float f, int16_
             break;
         }
     for (int k = 0; k < kDamageKinds; ++k) out[k] = int16_t(n[k]);
-}
-
-// Ein magischer Bonus (0x5D4CE0) in den ersten freien Platz.
-void roll_magic_bonus(const Balance& b, Random& r, const WeaponModTemplate& t, int level, Difficulty d, ItemValues& v) {
-    for (const WeaponModBonus& e : t.bonuses) {
-        const int chance = int(e.v[0] & 0xFFFF);
-        const int roll = r.roll(0, 99);
-        if (!(chance > roll)) continue;
-        const uint16_t condition = uint16_t(e.v[0] >> 16);
-        uint32_t effect = e.v[1];
-        const uint32_t list = e.v[3];
-        // Listenboni ziehen aus 34 Listen der Exe (0x5E2310), nicht in den Daten: hier ohne Wirkung (offen).
-        if (list != 0) effect = 0;
-        const int16_t lo = int16_t(e.v[2] & 0xFFFF), hi = int16_t(e.v[2] >> 16);
-        const int d1 = e.v[4] ? int(e.v[4]) : 20, d2 = e.v[5] ? int(e.v[5]) : 10;
-        const uint32_t id = effect & 0xFFFF;
-        const bool attr = (effect >> 16) != 0;
-        const float fac = difficulty_factor(d);
-        float value = float(r.roll(lo, hi)) * fac;
-        if (attr)
-            value = std::min(value, b.effect_record(id, 0) * fac);
-        else if (b.effect_record(id, 2) < 1.1920929e-7f)
-            value = std::min(value, b.effect_record(id, 3) * fac);
-        else
-            value = float(level + 9) * fac * value * 0.01f;
-        int iv = static_cast<int>(std::max(1.0f, value));
-        if (id >= 600 && id <= 798)
-            iv = std::max(1, (level + 9) / d2);
-        else if (id != 0 && id <= 200)
-            iv = std::max(1, (level + 9) / d1);
-        for (int s = 0; s < 8; ++s)
-            if (v.bonus_condition[s] == 0 && v.bonus_effect[s] == 0) {
-                v.bonus_condition[s] = condition;
-                v.bonus_effect[s] = effect;
-                v.bonus_value[s] = int16_t(iv);
-                break;
-            }
-        return;
-    }
 }
 
 }  // namespace

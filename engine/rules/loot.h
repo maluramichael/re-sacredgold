@@ -2,7 +2,7 @@
 // Gegenstandserzeugung aus wpmod.bin-Vorlagen und Beute beim Tod einer Kreatur. Nach OpenSacred docs/re/items.md
 // ("The template", "The item maker", "A pass", "The quality"), spawning.md und fight.md (Adressen der GOG-Exe
 // 2.28, dort "confirmed by code"); Gewichte und Schwellen aus Balance.bin. Herkunft je Schritt und was fehlt
-// (Unikate, Setteile, statische Listen der Exe) in docs/module-rules.md "Beute".
+// (Unikate, Setteile) in docs/module-rules.md "Beute".
 #include <cstdint>
 #include <utility>
 #include <vector>
@@ -86,7 +86,7 @@ struct MadeItem {
 };
 // Erzeugt den Wertesatz eines Typs auf Stufe level: Schaden und Widerstände nach Budget f = 25 + 2,5 L und
 // Wort 6/7, A und D, Dreiergruppen (Klassen, Fertigkeit), ein magischer Bonus, Sockel, Stufe und Preis.
-// Nicht nachgebaut: Qualitätsdurchgang (Verteilung der Bonusstufen), Klassen aus Modellnamen, Listenboni.
+// Nicht nachgebaut: Qualitätsdurchgang (Verteilung der Bonusstufen), Klassen aus Modellnamen.
 // merchant: mit dem Händlerbonus auf den ersten Sockel (0x6D9F56).
 MadeItem make_item(const LootTables& t, Random& r, uint32_t type, int level, Difficulty d, bool merchant = false);
 
