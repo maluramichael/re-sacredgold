@@ -144,6 +144,7 @@ struct CasterState {
 enum class SecondLife : uint8_t { Unused, Pending, Used };
 
 // Zustand einer Kreatur im Kampf.
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): fields grouped by meaning, a few hundred at most.
 struct CreatureFight {
     enum class Phase : uint8_t { Idle, Engaged, Strike, Flee, Dying, Dead };
     uint32_t id = 0;
