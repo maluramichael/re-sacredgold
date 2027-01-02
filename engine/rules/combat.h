@@ -157,6 +157,9 @@ int attack_speed_item_penalty(int speed, int item_level, int hero_level, int ski
 float attack_clip_rate(const Balance& b, int attack_speed, float chain = 1.0f, float motion_factor = 1.0f);
 
 // ---- Erfahrung für Tötungen (0x57D860) -------------------------------------------------------------------
+// The mentor's potion adds this share of the base experience (0x57DC68).
+constexpr float kMentorShare = 0.5f;
+
 struct KillContext {
     int creature_level_bronze = 1;  // E
     int hero_level = 1;             // H
@@ -164,7 +167,7 @@ struct KillContext {
     Difficulty difficulty = Difficulty::Bronze;
     bool boss = false, champion = false;
     float bonus_percent = 0;   // 843 in Prozent der Basis
-    bool blue_potion = false;  // + 0,5 Basis
+    bool blue_potion = false;  // + kMentorShare Basis
     int team_members = 0;      // + 0,07 Basis je Mitglied
 };
 // Schritte: a + E b; * ProzExp; (LevelKap / H)^2 über LevelKap (nur Bronze bis Gold); Boni; Boss * 2,

@@ -28,7 +28,8 @@ Details (German): [launcher.md](launcher.md).
 |---|---|
 | Left click | walk, talk, pick up, open, attack. Ctrl+click strikes or shoots from where you stand |
 | Right click, 6 to 0 | use a combat art, pick its slot |
-| Space | drink a healing potion |
+| Space | drink a healing potion, the smallest that covers the missing health |
+| Right click on a potion | drink it from the backpack |
 | I, C | inventory with equipment and statistics, statistics only |
 | L, M, hold Tab | quest book, world map, overview map |
 | H | call, mount and leave the horse |

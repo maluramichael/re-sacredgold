@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "game/hero_inventory.h"
+#include "game/hero_potions.h"
 #include "gamedata/hero_template.h"
 #include "rules/character.h"
 #include "rules/horses.h"
@@ -95,6 +96,8 @@ public:
     HeroCombos& mutable_combos() { return combos_; }
     // A yellow potion (0x562470 with a time below 0): every combo is ready.
     void refill_combos();
+    HeroPotions& potions() { return potions_; }
+    const HeroPotions& potions() const { return potions_; }
     ArtBar& art_bar() { return art_bar_; }
     const ArtBar& art_bar() const { return art_bar_; }
     // Rune aus dem Rucksack lesen (rules/runes.h): lernt oder hebt ihre Kunst und verbraucht sie; false, wenn der
@@ -154,6 +157,7 @@ public:
         HeroCombos combos{};
         ArtBar art_bar;
         LastFoe last_foe{};
+        HeroPotions potions{};
     };
     void restore(Restore r);
 
@@ -180,6 +184,7 @@ private:
     HeroCombos combos_{};
     ArtBar art_bar_;
     LastFoe last_foe_;
+    HeroPotions potions_;
     HeroBoost boost_;
     rules::RiderBonus rider_;
     int health_ = 0;

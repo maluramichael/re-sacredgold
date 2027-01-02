@@ -128,7 +128,6 @@ Read in the exe on 2027-01-02, engine `engine/game/camera.h`, used in `GameShell
 - Waffensätze 2 bis 5 mit Tasten 1 bis 5, Kunstplätze aus `0xCA` lesen, Bearbeitungsmodus der Leiste.
 - Bonusliste; Beschreibung einer Fertigkeit oder eines Attributs unter dem Zeiger; Pulsieren des "+" nach dem Aufstieg.
 - Einsammeln (Fenster fehlt). Schmiedefenster: module-smith.md.
-- Wahl des Heiltranks nach fehlendem Leben, Wirkung der übrigen Tränke.
 - Tooltip vollständig (Set, Bonuszeilen, Sockel, Verlangsamung), Sockelsymbole im Raster.
 - Randstücke des Inventars mit den Ankern der Tabelle, dunkleres Raster wie im Original.
 - Schein, Funkeln, Alarm, Sonar, Brennen.

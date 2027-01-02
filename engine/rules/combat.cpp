@@ -403,7 +403,7 @@ uint32_t kill_experience(const Balance& b, const KillContext& k) {
     }
     const float base = x;
     x += base * k.bonus_percent / 100.0f;
-    if (k.blue_potion) x += 0.5f * base;
+    if (k.blue_potion) x += kMentorShare * base;
     x += 0.07f * float(k.team_members) * base;
     if (k.boss)
         x *= 2.0f;

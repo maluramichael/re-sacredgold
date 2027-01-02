@@ -68,6 +68,8 @@ constexpr uint32_t Multipfeil = 0x10F0, Teambonus = 0x1118, MinLevelFactor = 0x1
 constexpr uint32_t RuneInventoryFactor = 0x11A4, RunesPerBoss = 0x11A8, RuneChanceFactorMax = 0x11AC;
 constexpr uint32_t SlotFeasibility = 0x11B0, SlotFeasibility2 = 0x11B4;
 constexpr uint32_t OffLevelProz = 0x11B8, BaseOffLevel = 0x11D0;  // i32, Sechserzeilen
+// Seconds of the potions, f32[5] by difficulty from Bronze on, a row each for small, medium and large (0x5CAA60).
+constexpr uint32_t MentorSeconds = 0x1124, AgainstUndeadSeconds = 0x1164, kPotionSecondsRow = 20;
 constexpr uint32_t WurfAnzahl = 0x11E8, PricePromille = 0x11EC;
 constexpr uint32_t HealingPotion = 0x11F0;  // i32[3]: 120, 200, 300
 constexpr uint32_t PotionDiv = 0x11FC;      // i32, Sechserzeile? (Bronze 1, Niob 5)

@@ -878,7 +878,10 @@ void ClientWorld::send_hero(double now) {
         last_block_check_ = now;
         net::PacketWriter w;
         w.u8(uint8_t(Msg::Block));
-        write_hero_block(w, s_.character().block());
+        rules::CombatBlock block = s_.character().block();
+        // The host pays the kills: the potion's share of the base is the same sum as percent of effect 843.
+        if (s_.character().potions().mentor > 0) block.experience_percent += 100 * rules::kMentorShare;
+        write_hero_block(w, block);
         if (w.data() != block_bytes_ || now - last_block_sent_ >= kBlockResendEvery) {
             block_bytes_ = w.data();
             last_block_sent_ = now;

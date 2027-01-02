@@ -150,7 +150,8 @@ private:
     void draw_item(Ui& ui, uint32_t type, int cw, int ch, const RectF& dst, Anchor a, uint32_t tint = 0xffffffffu);
     // Gegenstand im Waffenplatz der Leiste, im Maßstab des Originals über den Rand hinaus; shift in x.
     void draw_slot_item(Ui& ui, const game::HeroCharacter& hero, uint32_t type, const RectF& slot, float shift);
-    void drink(game::HeroCharacter& hero, int kind, HudFrame& out);
+    void drink(game::HeroCharacter& hero, int kind, HudFrame& out);  // kind 0 to 4 on the belt
+    void drink_item(game::HeroCharacter& hero, uint32_t id, HudFrame& out);
     // The parts of frame(). A bool result: the press is used up.
     void frame_keys(const HudInput& in, game::HeroCharacter& hero, HudFrame& out);
     bool over_bar_or_windows(Ui& ui, const HudInput& in, game::HeroCharacter& hero) const;

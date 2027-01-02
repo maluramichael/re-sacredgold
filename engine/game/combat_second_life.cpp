@@ -31,6 +31,7 @@ rules::LastBlow Combat::hero_blow(const rules::StrikeResult& strike, bool art) c
         const auto it = sets.find(set);
         return it == sets.end() ? 0 : it->second;
     };
+    b.purple_potion = s_.character().potions().against_undead > 0;
     b.set1 = pieces(1);
     b.set18 = pieces(18);
     return b;

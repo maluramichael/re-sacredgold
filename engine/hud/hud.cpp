@@ -6,6 +6,7 @@
 
 #include "game/arts.h"
 #include "game/hero_character.h"
+#include "game/hero_potions.h"
 #include "gamedata/gamedata.h"
 #include "gfx/renderer.h"
 #include "hud/arts_page.h"
@@ -78,19 +79,6 @@ TextStyle font1(uint32_t color = 0xffffffffu) {
     return s;
 }
 
-// Erster Trank der Gürtelart (1..5) im Raster, Zeile für Zeile (0x5DA8C0), 0 wenn keiner.
-uint32_t potion_of_kind(const game::HeroInventory& inv, int kind) {
-    const rules::InventoryGrid& g = inv.backpack();
-    for (int y = 0; y < g.height(); ++y)
-        for (int x = 0; x < g.width(); ++x) {
-            const uint32_t id = g.at(x, y);
-            if (!id) continue;
-            const game::InventoryItem* it = inv.item(id);
-            if (it && it->category == rules::cat::Potion && rules::belt_kind(it->type) == kind) return id;
-        }
-    return 0;
-}
-
 }  // namespace
 
 uint32_t put_sound(uint8_t category) {
@@ -132,44 +120,6 @@ void Hud::set_inventory_open(bool on, game::HeroCharacter* hero) {
     // Beim Schließen bleibt ein Gegenstand am Zeiger im Original (inventory.md §1); hier zurück in den Rucksack
     // (eigene Festlegung); ist der voll, bleibt er am Zeiger.
     if (!on && hero) hero->inventory().stow_held();
-}
-
-void Hud::drink(game::HeroCharacter& hero, int kind, HudFrame& out) {
-    game::HeroInventory& inv = hero.inventory();
-    const uint32_t id = potion_of_kind(inv, kind + 1);
-    if (!id) {
-        out.message = "kein Trank dieser Art";
-        return;
-    }
-    const game::InventoryItem* it = inv.item(id);
-    if (rules::is_combo_potion(it->type)) {
-        // ponytail: every cocktail fills every combo (balance time / PotionDiv is at least 24 times the wait), so no
-        // size is looked at.
-        hero.refill_combos();
-        inv.remove(id);
-        out.sounds.push_back(kSoundDrink[id % 3]);
-        out.sounds.push_back(kSoundUseItem);
-        out.message = "Combos aufgefüllt";
-        return;
-    }
-    const int size = rules::healing_potion_size(it->type);
-    if (size < 0) {
-        out.message = "Wirkung dieses Tranks fehlt noch";
-        return;
-    }
-    const rules::Balance b(hero.data().balance);
-    bool used = false;
-    const int h = rules::drink_healing(b, static_cast<rules::PotionSize>(size), rules::Difficulty::Bronze,
-                                       hero.health(), hero.max_health(), &used);
-    if (!used) {
-        out.message = "Leben schon voll";
-        return;
-    }
-    hero.set_health(h);
-    inv.remove(id);
-    out.sounds.push_back(kSoundDrink[id % 3]);  // das Original würfelt rand() % 3
-    out.sounds.push_back(kSoundUseItem);
-    out.message = "Heiltrank getrunken: Leben " + std::to_string(h);
 }
 
 // Welche "+" zu sehen und anklickbar sind (0x6AA554..0x6AA594, Listen 0x6A8DF0, 0x6A9790): bei den Attributen die
@@ -438,6 +388,9 @@ void Hud::frame_backpack(Ui& ui, const FramePass& p) {
         report(p.out, "aufnehmen", inv.pick_up(id));
     else if (p.in.right_pressed && inv.item(id)->category == rules::cat::Rune) {
         if (p.hero.read_rune(id)) tip_item_ = 0;
+    } else if (p.in.right_pressed && inv.item(id)->category == rules::cat::Potion) {
+        drink_item(p.hero, id, p.out);
+        if (!inv.item(id)) tip_item_ = 0;
     } else if (p.in.right_pressed) {
         const uint8_t cat = item_category(inv, id);
         report_put(p.out, "anlegen", cat, inv.equip_from_backpack(id, p.who));
@@ -513,7 +466,7 @@ bool Hud::frame_belt(Ui& ui, const HudInput& in, game::HeroCharacter& hero, HudF
     for (int k = 0; k < 5; ++k) {
         const RectF r = potion_slot(k);
         if (!over_panel(ui.scale(), in, Panel::Bar, r)) continue;
-        const uint32_t id = potion_of_kind(inv, k + 1);
+        const uint32_t id = game::potion_to_drink(hero, k + 1);
         if (id && !inv.held()) {
             tip_item_ = id;
             tip_x_ = r.x + r.w + 4;
@@ -697,7 +650,7 @@ void Hud::draw_bar(Ui& ui, game::HeroCharacter& hero, double day_minutes) {
     pin(pin_outer_x_, pin_outer_y_, 137, 58, 29);
     // 8. Gürtel: Flasche k zeigt ihre Farbe, solange ein Trank der Art im Rucksack liegt.
     for (int k = 0; k < 5; ++k)
-        draw_piece(ui, img, potion_image(k, potion_of_kind(inv, k + 1) != 0), potion_slot(k), kBarA);
+        draw_piece(ui, img, potion_image(k, game::potion_to_drink(hero, k + 1) != 0), potion_slot(k), kBarA);
 }
 
 void Hud::draw_column(Ui& ui, game::HeroCharacter& hero) {

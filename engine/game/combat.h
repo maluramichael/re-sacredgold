@@ -535,6 +535,7 @@ private:
     void count_kill(const Creature& c);
     void count_region_kill(const Creature& c);
     void reward(Creature& c, const CreatureFight& f, const CreatureRecord& rec);
+    void tick_potions(double dt);  // combat_potions.cpp
     void pay_experience(const Creature& c, const CreatureFight& f, const CreatureRecord& rec, const RemoteHero* killer);
     int own_greed() const;
     const CreatureRecord& paying_record(const Creature& c, const CreatureRecord& rec) const;

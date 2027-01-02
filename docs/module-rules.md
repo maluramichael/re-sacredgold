@@ -163,6 +163,25 @@ Nicht umgesetzt: der "multiplayer bonus" in der Reihenfolge der Quelle (dort gen
 | Heiltrank | HealingPotion (120, 200, 300)/PotionDiv, höchstens 100 % des Höchstlebens, nur unter Max | OS `0x5CA9E0`; belegt: 40 von 119 → 119 |
 | Inventar | Rucksack 20 x 8, Lager 20 x 10; Suche spaltenweise von links, jede Spalte von oben (Modus 0, Aufheben) | OS `0x5DABA0`; belegt: die Vorlagen liegen genau so (Tränke 0, 20, 40, Fackel 60) |
 
+### Potions
+
+Read in the original: use `0x5CAA60`, events 6 to 8 in `0x52E590`, effects in `0x582D50`. Code: `engine/rules/potions.*`, the hero's state in `engine/game/hero_potions.*`, drinking in `engine/hud/hud_potions.cpp`.
+
+| Potion | Types small, medium, large | Effect |
+|---|---|---|
+| purple, against undead | 5168, 5142, 5137 | while it works, undead the hero kills do not stand up again |
+| blue, of the mentors | 5169, 5143, 5138 | while it works, a kill pays half its base experience on top (`0x57DC68`) |
+| green, antidote | 5170, 5144, 5139 | takes 25, 50 or 100 % off the strength of the poison; from 90 % on the poison ends. The time of a weaker poison stays |
+| yellow | 5172, 5146, 5141 | fills the combos (`combat/kampfkuenste/combos.md`) |
+
+- **Time** of purple and blue: Balance.bin, five f32 by difficulty for each size, blue from `0x1124`, purple from `0x1164`. 90 s on Bronze for every size, 40, 60 and 75 s on Niobium (`potions_seconds`). A second potion does not add up: the longer time counts.
+- **Use**: these four are always used up, the antidote also without a poison. Types 5059 to 5064 lie on the belt, have no effect and stay. A right click in the backpack drinks too.
+- **Choice** of the belt and the key (`0x5DA8C0`): of the healing potions the one that heals least and still more than the missing percent of health, else the first, row by row. Of the other kinds the one in the last row that has any.
+- **Saves**: section `POTN` (`module-savegame.md`).
+- `assumption:` death ends the potions and the poison; what the original does then was not read.
+- Poison on the hero hurts each second by its strength and can kill. Nothing poisons the hero yet: strikes of creatures do not set it.
+- In a group the host pays the kills. A guest under the blue potion sends the half as 50 more percent of effect 843, which is the same sum.
+
 Vermutet: der Sell-Term 15 L (s + 20) ist GoldXLev 300/20 (OS nennt GoldXLev und die 15 ohne Herleitung). Die Werte in Weapon.pak `+0x19`/`+0x14` stimmen nur bei 409 von 3.466 Sätzen mit der Stufenformel überein; der Client rechnet sie beim Laden neu (OS), die Datei hält ältere Werte. Die Sonderwirkungen 840..867 mit eigenen Preisschlüsseln sind im Wert nicht umgesetzt.
 
 ## Erzeugung und Beute

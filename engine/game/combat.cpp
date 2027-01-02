@@ -966,6 +966,7 @@ void Combat::update(double dt) {
         cancel();
     }
     update_hero(dt, tick);
+    if (tick) tick_potions(kTick);
 
     const Hero& h = s_.game().hero();
     const bool hero_moving = h.gait != Gait::Stand;
@@ -1471,7 +1472,8 @@ void Combat::pay_experience(const Creature& c, const CreatureFight& f, const Cre
     k.boss = f.block.boss;
     k.champion = f.block.champion;
     const rules::CombatBlock& kb = killer ? killer->block : hero_block();
-    k.bonus_percent = kb.experience_percent;  // 843
+    k.bonus_percent = kb.experience_percent;                         // 843
+    k.blue_potion = !killer && s_.character().potions().mentor > 0;  // another player sends it in his block
     const uint32_t xp = uint32_t(float(rules::kill_experience(balance_, k)) * kb.experience_factor);
     share_experience(c, f.raised ? 0 : xp, killer_player_);
 }
@@ -1492,6 +1494,7 @@ void Combat::hero_dies() {
     roll_blood(ht);
     s_.game().stop();
     arts_->reset();
+    s_.character().potions() = HeroPotions();
     // Goldverlust (0x53E4A8): 1/20 Bronze .. 1/2 Niob.
     HeroInventory& inv = s_.character().inventory();
     inv.set_gold(inv.gold() - rules::death_gold_toll(inv.gold(), difficulty_));

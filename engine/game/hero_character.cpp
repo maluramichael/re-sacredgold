@@ -300,6 +300,7 @@ void HeroCharacter::restore(Restore r) {
     combos_ = r.combos;
     art_bar_ = r.art_bar;
     last_foe_ = r.last_foe;
+    potions_ = r.potions;
     boost_ = HeroBoost();
     attribute_points_ = r.attribute_points;
     skill_points_ = r.skill_points;

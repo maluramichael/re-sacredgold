@@ -16,7 +16,7 @@ struct LastBlow {
     bool art = false;            // struck with a combat art or an arrow
     int fire = 0, damage = 0;    // the fire damage that got through, and all of it
     bool bonus_undead = false;   // the weapon has a bonus against the undead (nothing sets it yet)
-    bool purple_potion = false;  // the killer drank one (nothing sets it yet)
+    bool purple_potion = false;  // the killer drank one
     int set1 = 0, set18 = 0;     // pieces of these sets the hero wears
     float exorcism = 0;          // percent, from effect 863 and the sets 54 and 61
 };

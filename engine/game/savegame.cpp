@@ -53,6 +53,7 @@ constexpr uint32_t kTagMap = save_tag('M', 'A', 'P', 'S');       // aufgedeckte 
 constexpr uint32_t kTagFoe = save_tag('L', 'F', 'O', 'E');       // the foe killed last; without it none
 constexpr uint32_t kTagKept = save_tag('K', 'E', 'P', 'T');      // kept_creatures.h; without it none
 constexpr uint32_t kTagKills = save_tag('R', 'K', 'I', 'L');     // region_kills.h; without it full counters
+constexpr uint32_t kTagPotions = save_tag('P', 'O', 'T', 'N');   // potions and poison at work; without it none
 constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
 constexpr uint32_t kTagScriptWorld = save_tag('S', 'W', 'L', 'D');  // Pools und Regionen (script_world.h)
 constexpr uint32_t kTagRegions = save_tag('R', 'E', 'G', 'N');      // gelaufene Region<n>Init (#3756)
@@ -370,6 +371,26 @@ void read_combos(SaveReader& r, HeroCombos& out) {
         if (!std::isfinite(c.wait) || !std::isfinite(c.speed) || !std::isfinite(c.done) || c.wait <= 0)
             bad("Invalid combo of the hero");
     }
+}
+
+void write_potions(SaveWriter& w, const HeroPotions& p) {
+    w.f64(p.against_undead);
+    w.f64(p.mentor);
+    w.f64(p.poison.seconds);
+    w.f32(p.poison.value);
+    w.i32(p.poison.ticker.gathered);
+}
+
+void read_potions(SaveReader& r, HeroPotions& p) {
+    p.against_undead = r.f64();
+    p.mentor = r.f64();
+    p.poison.seconds = r.f64();
+    p.poison.value = r.f32();
+    p.poison.ticker.gathered = r.i32();
+    const auto in = [](double v, double most) { return v >= 0 && v <= most; };  // false for NaN
+    if (!in(p.against_undead, 1e6) || !in(p.mentor, 1e6) || !in(p.poison.seconds, 1e6) || !in(p.poison.value, 1e6) ||
+        !in(p.poison.ticker.gathered, 1e9))
+        bad("Invalid potions of the hero");
 }
 
 // ---- Population ------------------------------------------------------------------------------------------
@@ -1186,6 +1207,8 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
         foe.type = r.u32();
         foe.defense = r.i32();
         if (foe.defense < 0 || foe.defense > 0xffff) bad("defence of the last foe out of range");
+    } else if (tag == kTagPotions) {
+        read_potions(r, st.character.potions);
     } else if (tag == kTagBar) {
         read_bar(r, st.character.art_bar);
     } else if (tag == kTagNightBar) {
@@ -1215,7 +1238,8 @@ bool is_core_tag(uint32_t t) {
            t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene ||
            t == kTagCombos || t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions ||
            t == kTagBar || t == kTagArts || t == kTagSpells || t == kTagNightBar || t == kTagSides ||
-           t == kTagSurvival || t == kTagFoe || t == kTagClock || t == kTagKept || t == kTagKills || t == kTagRisen;
+           t == kTagSurvival || t == kTagFoe || t == kTagClock || t == kTagKept || t == kTagKills || t == kTagRisen ||
+           t == kTagPotions;
 }
 
 constexpr bool kFlying = true;
@@ -1455,6 +1479,11 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         SaveWriter w;
         write_combos(w, s.character().combos());
         append_section(out, kTagCombos, w);
+    }
+    if (const HeroPotions& potions = s.character().potions(); potions.any()) {
+        SaveWriter w;
+        write_potions(w, potions);
+        append_section(out, kTagPotions, w);
     }
     {
         SaveWriter w;

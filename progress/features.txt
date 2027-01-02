@@ -86,6 +86,7 @@ Interface | Loading screen | ui_bmp_loading
 Interface | Options saved to sacred.ini | ui_settings_file
 Interface | From the menu into the game | flow_states,flow_script
 Interface | Bottom bar (health ring, experience, arts, potion belt) | hud_layout_clicks,hud_images_table,hud_frame_flow
+Interface | Potions (healing, undead, mentors, antidote, combos) | potions_seconds,potions_belt_uses_them,potions_antidote,potions_healing_choice,potions_right_click,potions_against_undead,potions_mentor_experience,potions_time_and_save
 Interface | Inventory window | hud_inventory_logic,hud_hero_template,hud_frame_flow,hud_item_pictures
 Interface | Character window | hud_hero_template,hud_frame_flow,hud_stats_rows_of_zero,hud_stats_to_hit,hud_stats_damages
 Interface | Quest book | quest_book_window,interact_given_item,interact_quest_chapter
