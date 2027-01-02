@@ -12,6 +12,7 @@ namespace sacred::rules {
 // Was die Gegenstände einer Figur beitragen (0x5796A0, Schleife über die Ausrüstung).
 struct ItemSums {
     ItemEffects effects;
+    std::vector<ItemEffect> foe_bonuses;
     PerKind damage_min{}, damage_max{}, resist{};
     // 805..808 je nach Bedingungsbit: mult Waffen und Zauber (+0x96), 0x4000 nur Waffen (+0xA6), 0x2000 nur Zauber
     // (+0xB6), 0x8000 auf den Faktor des Widerstands (+0xD6).
@@ -27,6 +28,8 @@ struct ItemSums {
     float day_speed = 1, night_speed = 1;          // 851, 850: speed of the clock by day and by night
     bool animals_are_foes = false;                 // 864
 };
+
+ItemSums bonuses_against(const CombatBlock& wearer, const CombatBlock& foe);
 
 // Übergewicht einer Art (0x5711F0): mehr als 7 Stücke, bei denen der physische Schaden (oder Widerstand) die drei
 // anderen übertrifft, bei den anderen Arten mehr als 5, geben 15 % auf den Faktor dieses Widerstands.

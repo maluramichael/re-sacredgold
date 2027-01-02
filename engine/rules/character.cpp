@@ -194,7 +194,7 @@ std::array<int, kAttributes> attributes_of(const StatInput& in) {
 }
 
 PerKind resistances(const Balance& b, const StatInput& in, const std::array<int, kAttributes>& a, const PerKind& flat,
-                    float armor_skill, const PerKind& factor_add) {
+                    float armor_skill, const PerKind& factor_add, PerKind* factors) {
     const float F = level_factor(b.f(bal::BalStatOff), in.level);
     const float raw[kDamageKinds] = {float(a[kPhysRegen] + a[kEndurance]), float(a[kDexterity]), float(a[kMagRegen]),
                                      float(a[kCharisma] + a[kEndurance])};
@@ -205,6 +205,7 @@ PerKind resistances(const Balance& b, const StatInput& in, const std::array<int,
         const float base = raw[k] / b.f(bal::BalanceResPh, k) + flat[k];
         const float factor = 1.0f + endurance_part / b.f(bal::BalCharR, k) + armor_skill / 100.0f + factor_add[k];
         r[k] = std::max(0.0f, base * factor);
+        if (factors) (*factors)[k] = factor;
     }
     return r;
 }
@@ -346,7 +347,42 @@ float times_factor(float v, float f) {
     return f == 1.0f ? v : float(static_cast<int>(double(v) * double(f)));
 }
 
+void set_ratings(CombatBlock& k, const ItemSums& items, const SkillEffects& e) {
+    k.attack_factor = e.attack;
+    k.defense_factor = e.defense;
+    k.unscaled_attack = base_attack(k.attributes) + items.attack;
+    k.unscaled_defense = base_defense(k.attributes) + items.defense;
+    k.attack = times_factor(k.unscaled_attack, k.attack_factor);
+    k.defense = times_factor(k.unscaled_defense, k.defense_factor);
+}
+
+float with_bonus(float value, float factor, float flat, float extra) {
+    if (extra == 0) return value + flat * factor;
+    return ((factor == 0 ? 0 : value / factor) + flat) * (factor + extra);
+}
+
 }  // namespace
+
+// 0x568D70: each side gets a fresh record. Flat additions precede the factors at 0x569E9C.
+AttackRecord attack_record(const CombatBlock& wearer, const CombatBlock& foe) {
+    AttackRecord record = wearer;
+    if (wearer.foe_bonuses.empty()) return record;
+    const ItemSums n = bonuses_against(wearer, foe);
+    if (n.attack_mult != 0)
+        record.attack += times_factor(wearer.unscaled_attack, wearer.attack_factor + n.attack_mult) -
+                         times_factor(wearer.unscaled_attack, wearer.attack_factor);
+    if (n.defense_mult != 0)
+        record.defense += times_factor(wearer.unscaled_defense, wearer.defense_factor + n.defense_mult) -
+                          times_factor(wearer.unscaled_defense, wearer.defense_factor);
+    for (int i = 0; i < kDamageKinds; ++i) {
+        const float extra = n.mult[i] + n.weapon_mult[i];
+        record.damage_min[i] = with_bonus(record.damage_min[i], wearer.damage_factor[i], n.damage_min[i], extra);
+        record.damage_max[i] = with_bonus(record.damage_max[i], wearer.damage_factor[i], n.damage_max[i], extra);
+        record.resistance[i] =
+            with_bonus(record.resistance[i], wearer.resistance_factor[i], n.resist[i], n.resist_mult[i]);
+    }
+    return record;
+}
 
 // ---- Kreaturblock -------------------------------------------------------------------------------------------
 
@@ -381,7 +417,9 @@ CombatBlock compute_creature_block(const Balance& b, const CreatureRecord& c, in
         const int id = i < 2 ? c.skills[i] : c.skills_extra[i - 2];
         skills.push_back({id, k.level / 3});
     }
-    const ItemSums items = sum_items(gear.items, 0, attributes_of(in), skills);
+    ItemSums items = sum_items(gear.items, 0, attributes_of(in), skills);
+    k.foe_bonuses = std::move(items.foe_bonuses);
+    k.ranged = gear.ranged;
     in.item_attr = items.attributes;
     k.attributes = attributes_of(in);
     const auto& a = k.attributes;
@@ -420,13 +458,10 @@ CombatBlock compute_creature_block(const Balance& b, const CreatureRecord& c, in
     }
     float armor = 0;
     for (float v : e.armor) armor = std::max(armor, v);  // vermutet: eine Kurve je Art, hier gleich behandelt
-    k.resistance = resistances(b, in, a, flat_res, 0, items.resist_mult);
+    k.resistance = resistances(b, in, a, flat_res, 0, items.resist_mult, &k.resistance_factor);
     if (armor > 0)
         for (int i = 0; i < kDamageKinds; ++i) k.resistance[i] *= 1.0f + e.armor[i] / 100.0f;
-    k.attack_factor = e.attack;
-    k.defense_factor = e.defense;
-    k.attack = times_factor(base_attack(a) + items.attack, k.attack_factor);
-    k.defense = times_factor(base_defense(a) + items.defense, k.defense_factor);
+    set_ratings(k, items, e);
     k.attack_speed = std::clamp(140 + items.speed + int(e.speed), 100, 220);
     // Gegenstände über der eigenen Stufe bremsen (0x57C6BB..0x57C7A0).
     int asked = 0, practised = 0;
@@ -476,6 +511,8 @@ CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_rec
 
     std::vector<SkillSlot> skills = in.skills;
     ItemSums items = sum_items(in.equipped, in.hero_class, a0, skills);
+    k.foe_bonuses = std::move(items.foe_bonuses);
+    k.ranged = in.ranged;
     // Sets nach den Items (0x5711F0 nach der Item-Schleife): Attribute zählen in alles Folgende, Fertigkeiten in die
     // Kurven (nur auf belegte Plätze, 0x5827E0).
     const SetSums& sets = in.sets;
@@ -524,12 +561,9 @@ CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_rec
     for (int i = 0; i < kDamageKinds; ++i)
         k.spell_factor[i] =
             1.0f + items.mult[i] + items.spell_mult[i] + sets.damage[i] + sets.spell + parts[kMagic] + lore;
-    k.resistance = resistances(b, st, a, items.resist, 0, resist_factor);
+    k.resistance = resistances(b, st, a, items.resist, 0, resist_factor, &k.resistance_factor);
     for (int i = 0; i < kDamageKinds; ++i) k.resistance[i] *= 1.0f + e.armor[i] / 100.0f;
-    k.attack_factor = e.attack;
-    k.defense_factor = e.defense;
-    k.attack = times_factor(base_attack(a) + items.attack, k.attack_factor);
-    k.defense = times_factor(base_defense(a) + items.defense, k.defense_factor);
+    set_ratings(k, items, e);
     // Die Nachtform der Vampirin nimmt vor den Grenzen 15 von den Tempi (0x57CA2E), der Gang hält dann mindestens 100
     // (0x57D2A8).
     const int night = in.night_form ? 15 : 0;

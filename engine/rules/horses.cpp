@@ -111,6 +111,7 @@ int riding_skill_of(const CombatBlock& k) {
 }
 
 void apply_rider(const Balance& b, const RiderBonus& r, CombatBlock& k) {
+    k.mounted = r.on;
     if (!r.on) return;
     // 0x57C549: der Faktor von A wird mit dem Reitfaktor gewichtet, A mit ihm (0x57C634, 0x57C62E).
     const float f = riding_attack_factor(b, riding_skill_of(k));

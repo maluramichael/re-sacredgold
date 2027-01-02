@@ -108,7 +108,8 @@ std::array<int, kAttributes> attributes_of(const StatInput& in);
 // plus flat (Items, Kreaturboni), mal 1 + (F b1 / 10 + e1 + g1) / BalChar{P,F,M,G}R (+ armor_skill / 100, vermutet)
 // + factor_add (Itemboni 805..808 mit Bit 15, Sets; +0xD6).
 PerKind resistances(const Balance& b, const StatInput& in, const std::array<int, kAttributes>& a,
-                    const PerKind& flat = {}, float armor_skill = 0, const PerKind& factor_add = {});
+                    const PerKind& flat = {}, float armor_skill = 0, const PerKind& factor_add = {},
+                    PerKind* factors = nullptr);
 // Attributanteile des Schadensfaktors +0xA6 (ohne Fertigkeiten): physisch (F b0 / 10 + e0 + g0) / BalCharPD,
 // beim Fernkampf mit b2/e2/g2; Feuer (F (b0 + b2) / 10 + 2 (e0 + e2) + g0 + g2) / FD; Magie (F b4/10 + e4 + g4) / MD;
 // Gift (F (b1 + b5) / 10 + 2 (e1 + e5) + g1 + g5) / GD.
@@ -138,7 +139,18 @@ struct ItemEffects {
     float light = 0, gold_shield = 0, rage = 0, alchemy = 0;
 };
 
-struct CombatBlock {
+struct ItemEffect {
+    uint32_t id = 0;
+    uint16_t condition = 0;
+    float value = 0;
+};
+
+struct AttackRecord {
+    PerKind damage_min{}, damage_max{}, resistance{};
+    float attack = 0, defense = 0;
+};
+
+struct CombatBlock : AttackRecord {
     ItemEffects effects;
     int wound_ten = 0, wound_six = 0, fireball_chance = 0;
     int level = 1;
@@ -146,11 +158,12 @@ struct CombatBlock {
     int creature_type = 0;
     int creature_class = 0;
     std::array<int, kAttributes> attributes{};
-    PerKind damage_min{}, damage_max{};
-    PerKind damage_factor{1, 1, 1, 1};  // +0x96 + +0xA6
-    PerKind spell_factor{1, 1, 1, 1};   // +0x96 + +0xB6: Schäden der Zauber (nur Held)
-    PerKind resistance{};
-    float attack = 0, defense = 0;
+    std::vector<ItemEffect> foe_bonuses;
+    bool ranged = false, mounted = false;
+    float unscaled_attack = 0, unscaled_defense = 0;
+    PerKind resistance_factor{1, 1, 1, 1};
+    PerKind damage_factor{1, 1, 1, 1};            // +0x96 + +0xA6
+    PerKind spell_factor{1, 1, 1, 1};             // +0x96 + +0xB6: Schäden der Zauber (nur Held)
     float attack_factor = 1, defense_factor = 1;  // +0xE6, +0xEA
     int attack_speed = 140;                       // +0x3C
     int pace = 130;                               // +0x40
@@ -170,6 +183,8 @@ struct CombatBlock {
     float day_speed = 1, night_speed = 1;                 // 851, 850: speed of the clock (game/clock.h clock_speed)
     bool animals_are_foes = false;                        // 864 (game/animal_foes.h)
 };
+
+AttackRecord attack_record(const CombatBlock& wearer, const CombatBlock& foe);
 
 // Was eine Kreatur in den Händen hält; leer: unbewaffnet.
 struct CreatureGear {

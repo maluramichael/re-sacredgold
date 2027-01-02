@@ -373,6 +373,9 @@ void Combat::make_creature_block(const Creature& c, const CreatureRecord& rec, C
     gear.weapon_skill = rules::weapon_skill_for(
         kind, family, holds_weapon(hands[rules::kRightHand]) && holds_weapon(hands[rules::kLeftHand]));
     f.block = rules::compute_creature_block(balance_, own, f.level, difficulty_, false, champion, gear);
+    // 0x569030 also counts mark 8 (0x43C700) as ranged, even without a bow.
+    const CasterKind caster = caster_kind(c.type);
+    if (caster == CasterKind::Mage || caster == CasterKind::Sharifa) f.block.ranged = true;
 }
 
 // Mit dem Start der Todesbewegung (0x53F38F): rand() % 101 für die Blutfontäne. Gezeichnet wird sie nicht (im

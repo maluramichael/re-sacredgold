@@ -248,6 +248,62 @@ SACRED_TEST_DATA(rules_health) {
           "Goldverlust Bronze: 500 -> 475, 18 bleibt 18 (OS fight.md \"Health\")");
 }
 
+SACRED_TEST_DATA(rules_foe_bonus) {
+    const GameData& g = data(game_dir);
+    const Balance b(g.balance);
+    ItemValues weapon;
+    weapon.damage_min[0] = weapon.damage_max[0] = 20;
+    weapon.bonus_condition[0] = 5;
+    weapon.bonus_effect[0] = 801;
+    weapon.bonus_value[0] = 10;
+    HeroInput input;
+    input.equipped = {&weapon};
+    const auto equipped = [&] { return compute_hero_block(b, creature(g, 1), input); };
+    const CombatBlock hero = equipped();
+    StrikeContext ctx;
+    ctx.no_roll = true;
+    Random r;
+    CombatBlock foe;
+    foe.creature_class = creature(g, 256).creature_class;
+    const auto undead = resolve_strike(b, r, hero, foe, ctx);
+    foe.creature_class = creature(g, 313).creature_class;
+    const auto bandit = resolve_strike(b, r, hero, foe, ctx);
+    check(undead.rolled[0] > bandit.rolled[0], "Only the undead takes the extra weapon damage");
+    weapon.bonus_effect[1] = 805;
+    weapon.bonus_value[1] = 50;
+    for (int cls = 1; cls <= 15; ++cls) {
+        if (cls == 13) continue;  // Matches everyone.
+        weapon.bonus_condition[0] = weapon.bonus_condition[1] = uint16_t(cls);
+        const CombatBlock by = equipped();
+        foe.creature_class = cls;
+        check(resolve_strike(b, r, by, foe, ctx).rolled[0] == 45, "Flat damage precedes the class percentage");
+        foe.creature_class = cls % 12 + 1;
+        check(resolve_strike(b, r, by, foe, ctx).rolled[0] == 20, "No bonus carries over to another class");
+    }
+
+    weapon.bonus_condition[0] = 0x80;
+    weapon.bonus_condition[1] = 0x81;
+    foe.ranged = true;
+    foe.mounted = true;
+    check(resolve_strike(b, r, equipped(), foe, ctx).rolled[0] == 45, "A mounted archer matches both conditions");
+    weapon.bonus_condition[0] = 1;
+    weapon.bonus_effect[1] = 810;
+    weapon.bonus_condition[1] = 5;
+    weapon.defense = 20;
+    foe.creature_class = 5;
+    foe.attack = 30;
+    check(resolve_strike(b, r, foe, equipped(), ctx).chance == hit_chance(30, 30),
+          "The defender checks the attacker's class");
+    CreatureGear gear;
+    gear.armed = true;
+    gear.items = {&weapon};
+    const CombatBlock wolf = compute_creature_block(b, creature(g, 512), 1, Difficulty::Bronze, false, false, gear);
+    ctx.defender_player = true;
+    const auto bite = resolve_strike(b, r, wolf, hero, ctx);
+    check(nearby(bite.rolled[0], 30 * wolf.damage_factor[0] * difficulty_rules(b, ctx.difficulty).proz_dmg, 0.02),
+          "A creature's weapon counts class 1 against the hero");
+}
+
 SACRED_TEST_DATA(rules_creatures) {
     const GameData& g = data(game_dir);
     const Balance b(g.balance);

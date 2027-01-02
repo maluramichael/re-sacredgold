@@ -143,7 +143,7 @@ bool creature_engages(const Balance& b, int e, int h) {
 namespace {
 // Schadenswürfe eines Wertesatzes (Ende von 0x568D70): je Art ein Wurf, die Stufe nach dem physischen
 // Höchstwert; ist jede Art unter 1, wird der physische 15.
-PerKind roll_record(Random& r, const CombatBlock& b) {
+PerKind roll_record(Random& r, const AttackRecord& b) {
     PerKind d{};
     bool any = false;
     for (int k = 0; k < kDamageKinds; ++k) {
@@ -163,9 +163,11 @@ StrikeResult resolve_strike(const Balance& b, Random& r, const CombatBlock& atk,
                             const StrikeContext& ctx) {
     StrikeResult res;
     const DifficultyRules dr = difficulty_rules(b, ctx.difficulty);
-    float A = atk.attack * ctx.attack_factor * ctx.range_factor;
-    float D = def.defense;
-    PerKind resist = def.resistance;
+    const AttackRecord attacker = attack_record(atk, def);
+    const AttackRecord defender = attack_record(def, atk);
+    float A = attacker.attack * ctx.attack_factor * ctx.range_factor;
+    float D = defender.defense;
+    PerKind resist = defender.resistance;
 
     // 4. Verteidiger-NPC unter der Stufe eines Angreifers über Stufe 6.
     if (!ctx.defender_player && def.level < atk.level && atk.level > 6) {
@@ -201,13 +203,13 @@ StrikeResult resolve_strike(const Balance& b, Random& r, const CombatBlock& atk,
     }
 
     // 8./9. Feste Schäden treffen immer, sonst Trefferwurf. Der Getroffene würfelt in jedem Fall zuerst.
-    roll_record(r, def);
+    roll_record(r, defender);
     if (fixed) {
         res.hit = true;
         res.chance = 1;
         res.rolled = ctx.fixed_damage;
     } else {
-        const PerKind rolled = roll_record(r, atk);
+        const PerKind rolled = roll_record(r, attacker);
         res.chance = hit_chance(A, D);
         res.hit = roll_hit(r, res.chance) || ctx.no_roll;  // the roll is drawn all the same
         if (!res.hit) return res;

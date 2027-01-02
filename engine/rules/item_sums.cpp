@@ -7,11 +7,8 @@
 namespace sacred::rules {
 namespace {
 
-// Bonus zählt allgemein: Gegnerklasse 0 oder 13; Heldentyp in Bits 8-11 0 oder 7 bis 15 (alle, 0x568B30 hat nur
-// Fälle für 1 bis 6) oder der eigene, die Vampirin mit 6 für beide Gestalten.
-bool bonus_counts(uint16_t condition, int hero_class) {
-    const int opp = condition & 0xFF;
-    if (opp != 0 && opp != 13) return false;
+// 0x568B30 checks classes 1 to 6, counting both forms of the Vampiress as 6.
+bool fits_wearer(uint16_t condition, int hero_class) {
     const int ht = (condition >> 8) & 0xF;
     return ht == 0 || ht >= 7 || ht == (hero_class == kVampiressNight ? int(kVampiressDay) : hero_class);
 }
@@ -79,14 +76,8 @@ bool add_to_all(ItemSums& n, std::vector<SkillSlot>& skills, uint32_t effect, fl
     }
 }
 
-struct Effect {
-    uint32_t id = 0;
-    uint16_t condition = 0;
-    float value = 0;
-};
-
 // 801 to 820 but 813 and 814: the values by kind of damage, attack, defence, tempo and attributes.
-void add_value(ItemSums& n, const Effect& e) {
+void add_value(ItemSums& n, const ItemEffect& e) {
     const auto [effect, cond, value] = e;
     // Attributboni 815..820 -> a0, a2, a1, a3, a4, a5.
     constexpr int kAttributeOf815[6] = {kStrength, kDexterity, kEndurance, kPhysRegen, kMagRegen, kCharisma};
@@ -148,8 +139,14 @@ void raise_skill(std::vector<SkillSlot>& skills, int id, int levels) {
         if (skill.id == id) skill.level = std::min(255, skill.level + levels);
 }
 
-void add_effect(ItemSums& n, std::vector<SkillSlot>& skills, const Effect& e) {
+void add_effect(ItemSums& n, std::vector<SkillSlot>& skills, const ItemEffect& e) {
     const uint32_t effect = e.id;
+    const int foe = e.condition & 0xFF;
+    if (foe != 0 && foe != 13) {
+        // 0x5690BC: the strike has a shorter switch than the equipment screen.
+        if (effect >= 801 && effect <= 810) n.foe_bonuses.push_back(e);
+        return;
+    }
     if (add_to_all(n, skills, effect, e.value) || add_to_sum(n, effect, e.value)) return;
     if (effect < 200 || (effect >= 1000 && effect <= 1200))
         n.arts[int(effect)] += int(e.value);  // 0x57AC6E
@@ -215,6 +212,16 @@ bool marks_effects(uint32_t effect) {
 
 }  // namespace
 
+ItemSums bonuses_against(const CombatBlock& wearer, const CombatBlock& foe) {
+    ItemSums sums;
+    for (const ItemEffect& e : wearer.foe_bonuses) {
+        const int target = e.condition & 0xFF;
+        if (target == foe.creature_class || (target == 0x80 && foe.ranged) || (target == 0x81 && foe.mounted))
+            add_value(sums, e);
+    }
+    return sums;
+}
+
 PerKind dominance_bonus(const std::vector<const ItemValues*>& items) {
     int count[kDamageKinds] = {};
     for (const ItemValues* v : items) {
@@ -253,8 +260,9 @@ ItemSums sum_items(const std::vector<const ItemValues*>& items, int hero_class, 
                 scale ? scaled_bonus(v->bonus_value[s], attribute_by_byte(a0, scale)) : float(v->bonus_value[s]);
             // 0x570ED0 without an opponent reads all slots. 868 alone never sets the marker at 0x57A5AC.
             add_worn_effect(n.effects, effect, value);
-            if (!bonus_counts(v->bonus_condition[s], hero_class)) continue;
-            marked = marked || marks_effects(effect);
+            if (!fits_wearer(v->bonus_condition[s], hero_class)) continue;
+            const int foe = v->bonus_condition[s] & 0xFF;
+            if (foe == 0 || foe == 13) marked = marked || marks_effects(effect);
             add_effect(n, skills, {effect, v->bonus_condition[s], value});
         }
     }

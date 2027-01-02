@@ -209,7 +209,11 @@ Item bonuses (`sum_items` in `rules/item_sums.cpp`, switch at `0x57A59C`, tables
 | 860 | + v % on the factor of all four damages, weapons and spells | `0x57AC29` |
 | 864 | animals are foes of the hero, see [module-combat.md](module-combat.md) "Seiten" | `0x57A9AD` |
 
-Tests `rules_item_bonus_*` and `combat_item_bonus_*`. Bonuses against specific opponent classes remain open.
+Tests `rules_item_bonus_*` and `combat_item_bonus_*`.
+
+**Bonuses against a foe** (`rules_foe_bonus`). Both the defender (`0x56B6CC`) and the attacker (`0x56B965`) build a temporary record at `0x568D70`. Conditions 0 and 13 already count in the equipment totals. For the other conditions the low byte must match the opponent's class at `+0x1F0` (`0x56900D`). Two more matches are possible, 0x80 for a ranged weapon or mark 8 (mages including Sharifa, `0x569027`, `0x43C700`) and 0x81 for a rider (`0x569054`). The wearer's class and attribute scaling still apply (`0x568B30`, `0x568C40`).
+
+Only effects 801 to 810 enter this record (`0x5690BC`). Flat damage or resistance goes in before the percentages. Weapon damage uses the general and weapon factors, attack and defence use their own factors (`0x569E9C` to `0x569F4E`). A fixed hit skips the attacker's roll. Changing targets leaves the equipment totals unchanged.
 
 ### Effects on a strike or kill
 
