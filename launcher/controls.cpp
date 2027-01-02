@@ -173,9 +173,11 @@ void declare_sound(Builder& b) {
 
 void declare_controls(Builder& b) {
     b.page = "controls", b.group = "Play";
-    b.ini(Kind::Choice, "pickup_auto", "Pick up automatically")
-        .with_choices({{"0", "Everything"}, {"1", "Gold and unique items"}, {"2", "Gold only"}})
-        .with_help(kNoEffect);
+    b.ini(Kind::Choice, "pickup_auto", "Collect filter")
+        .with_choices({{"0", "Everything"}, {"1", "Selected loot"}, {"2", "Gold only"}})
+        .with_help(
+            "Collect (default A) takes nearby loot. Selected loot includes gold, runes, special potions and gear by "
+            "level.");
     b.ini(Kind::Check, "pickup_anim", "Pick-up animation").with_help(kNoEffect);
     b.ini(Kind::Check, "auto_track", "Track the attacked enemy").with_help(kNoEffect);
     b.ini(Kind::Check, "waypoint_map", "Waystones: choose the destination on the world map")

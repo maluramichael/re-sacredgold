@@ -95,7 +95,7 @@ struct GameOptions {
     int sfx_volume = 64;    // SFXVOLUME 0..125
     int voice_volume = 64;  // VOICEVOLUME 0..125
     int pickup_anim = 1;    // PICKUPANIM 0|1
-    int pickup_auto = 0;    // PICKUPAUTO 0 alles, 1 Gold und Einzigartiges, 2 Gold
+    int pickup_auto = 0;    // Collect filter: 0 all, 1 selected loot, 2 gold
     int sound = 1;          // SOUND 0|1
     int sound_quality = 2;  // SOUNDQUALITY 0..2
     int auto_track = 1;     // AUTOTRACKENEMY 0|1, Vorgabe 1 (Exe 0x81409D schreibt 1, wenn der Schlüssel fehlt)

@@ -52,16 +52,18 @@ struct HudInput {
     bool key_character = false;  // C
     bool key_escape = false;
     bool key_potion = false;  // Leertaste
-    bool key_book = false;    // L (Questbuch, quest_book.h)
-    bool shift = false;       // Umschalt gehalten (sofort verkaufen)
+    bool key_collect = false;
+    bool key_book = false;  // L (Questbuch, quest_book.h)
+    bool shift = false;     // Umschalt gehalten (sofort verkaufen)
     double dt = 0;
 };
 
 struct HudFrame {
-    bool over_ui = false;          // Maus über Leiste, Bildnis oder offenem Fenster: kein Laufen
-    bool click_used = false;       // ein Klick wurde von der Oberfläche genommen
-    bool escape_used = false;      // Esc hat ein Fenster geschlossen (kein Esc-Menü)
-    bool open_options = false;     // Knopf Optionen: Esc-Menü öffnen
+    bool over_ui = false;       // Maus über Leiste, Bildnis oder offenem Fenster: kein Laufen
+    bool click_used = false;    // ein Klick wurde von der Oberfläche genommen
+    bool escape_used = false;   // Esc hat ein Fenster geschlossen (kein Esc-Menü)
+    bool open_options = false;  // Knopf Optionen: Esc-Menü öffnen
+    bool collect = false;
     bool drop_held = false;        // Klick in die Welt mit gehaltenem Gegenstand: throw_held (hero_item_sink.h)
     std::string message;           // was geschah (Log)
     std::vector<uint32_t> sounds;  // Töne der Oberfläche in diesem Bild

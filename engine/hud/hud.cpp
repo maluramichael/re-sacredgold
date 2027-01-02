@@ -262,6 +262,7 @@ void Hud::frame_keys(const HudInput& in, game::HeroCharacter& hero, HudFrame& ou
         stats_ = false;
         out.escape_used = true;
     }
+    out.collect = in.key_collect;
     if (in.key_potion) drink(hero, 0, out);
 }
 
@@ -428,8 +429,10 @@ bool Hud::frame_bar_buttons(Ui& ui, const HudInput& in, game::HeroCharacter& her
                 break;  // QuestBookWindow::before_hud nimmt den Klick vorher
             case BarButton::Map:
                 break;  // WorldMapWindow::before_hud ebenso
-            default:
-                out.message = "Fenster fehlt noch (Einsammeln)";
+            case BarButton::Collect:
+                out.collect = true;
+                break;
+            case BarButton::Count:
                 break;
         }
     }

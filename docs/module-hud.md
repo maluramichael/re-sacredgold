@@ -110,6 +110,21 @@ Read in the exe on 2027-01-02, engine `engine/game/camera.h`, used in `GameShell
 - **Statistics window alone** (key C, our own addition): no shift, because the equipment window is not open.
 - **Own choice outside the original mode:** the hero comes to rest at the same place beside the open windows, scaled with the interface, at the same pace for every frame rate. When the window closes the view goes back to where it was: our camera looks at the body of the hero, which already puts his feet 86 pixels below the middle, so the 60 lines are not added.
 
+## Collect
+
+The bar button and A start one order. After each pickup the hero searches again, from the current cell out to square ring 19 (state 12, `0x4EC560`). The engine uses the current floor and breaks ties within a ring by object order. A new movement order cancels collection.
+
+`PICKUPAUTO` (`0x81A4E0`, filter at `0x4EC330`) selects all items (0), selected loot (1), or gold (2). Quest items and active collection objectives bypass the filter. Mode 1 includes gold, runes, types 3999, 5058 and 5137 through 5141. Other potions stay on the ground. Gear qualifies by either quality or sockets.
+
+| Hero level | Minimum quality | Socket alternative |
+| --- | --- | --- |
+| 1 to 9 | 7 | First socket |
+| 10 to 24 | 10 | First two sockets |
+| 25 to 34 | 12 | Both, at least one silver or better |
+| 35 and up | 13 | First three, at least one of the first two gold |
+
+The search checks backpack space before walking (`0x4EC9E5`). A failed individual pickup triggers sound event (8, 3) at `0x559092`. The hero has eleven CANTCARRYMORE lines per class (`0x680FE2`). The engine plays one when the search runs out of fitting items. This timing is an assumption. Test: `hud_collect` with game data.
+
 ## Abweichungen vom Original
 
 - Keine Lebens- und Manakugel: Sacred hat kein Mana, das Leben zeigt der Ring um das Bildnis (interface.md). Die Engine folgt dem Original.
@@ -127,7 +142,6 @@ Read in the exe on 2027-01-02, engine `engine/game/camera.h`, used in `GameShell
 
 - Waffensätze 2 bis 5 mit Tasten 1 bis 5, Kunstplätze aus `0xCA` lesen, Bearbeitungsmodus der Leiste.
 - Bonusliste; Beschreibung einer Fertigkeit oder eines Attributs unter dem Zeiger; Pulsieren des "+" nach dem Aufstieg.
-- Einsammeln (Fenster fehlt). Schmiedefenster: module-smith.md.
 - Tooltip vollständig (Set, Bonuszeilen, Sockel, Verlangsamung), Sockelsymbole im Raster.
 - Randstücke des Inventars mit den Ankern der Tabelle, dunkleres Raster wie im Original.
 - Schein, Funkeln, Alarm, Sonar, Brennen.

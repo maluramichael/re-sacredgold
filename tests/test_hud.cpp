@@ -16,6 +16,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "core/image_file.h"
+#include "game/combo_master.h"
 #include "game/hero_character.h"
 #include "game/hero_inventory.h"
 #include "game/session.h"
@@ -31,6 +32,7 @@
 #include "model/render.h"
 #include "rules/character.h"
 #include "ui/font.h"
+#include "ui/key_binds.h"
 #include "ui/ui.h"
 
 using namespace sacred;
@@ -459,6 +461,74 @@ struct ThrowPlay {
     explicit ThrowPlay(const std::string& game_dir) : vfs(game_dir, ""), s(vfs, config()), in(s) { s.load_all(); }
     game::HeroInventory& inv() { return s.character().inventory(); }
 };
+
+void run_collect(ThrowPlay& p, int filter) {
+    p.in.collect(filter);
+    for (int i = 0; i < 300 && p.in.pending() != interact::ActionKind::None; ++i) {
+        p.s.update(1.0 / 60);
+        p.in.update(1.0 / 60);
+    }
+}
+
+SACRED_TEST_DATA(hud_collect) {
+    ThrowPlay p(game_dir);
+    hud::HeroItemSink sink(p.s);
+    p.in.set_sink(&sink);
+    for (int i = 0; i < 120; ++i) {
+        if (p.in.window_open()) p.in.choose(0);
+        p.s.update(1.0 / 60);
+        p.in.update(1.0 / 60);
+    }
+    check(!p.in.blocks_world() && !p.s.host().cinema(), "hero can collect after the opening dialogue");
+    const auto& hero = p.s.game().hero();
+    interact::LootItem potion;
+    potion.category = rules::cat::Potion;
+    potion.type = 5171;
+    potion.values = p.s.data().weapons.find(potion.type)->values;
+    for (int dx : {-50, 50, 250}) p.in.drop_loot({potion}, hero.x + dx, hero.y, hero.floor);
+    const size_t before = p.inv().backpack().items().size();
+    FontCache fonts;
+    Ui ui(fonts);
+    const UiScale scale = make_ui_scale(1280, 720);
+    ui.begin(nullptr, scale, UiInput());
+    hud::Hud h;
+    hud::HudInput input;
+    check(hud::Hud::target("collect", scale, 1, 1, input.mouse_x, input.mouse_y), "Collect button");
+    input.left_pressed = true;
+    const auto frame = h.frame(ui, input, p.s.character(), 720);
+    check(frame.click_used && frame.collect, "Collect received the click");
+    if (frame.collect) run_collect(p, 0);
+    check(p.inv().backpack().items().size() == before + 3, "Collect takes all three potions");
+
+    interact::LootItem gold, rune;
+    gold.type = 5132;
+    gold.gold = 21;
+    rune.category = rules::cat::Rune;
+    rune.type = game::exchange_runes(p.s.data(), 1).at(0);
+    const auto coins = p.inv().gold();
+    p.in.drop_loot({gold, rune, potion}, hero.x, hero.y, hero.floor);
+    const auto picked = p.in.stats().picked;
+    hud::HudInput key;
+    key.key_collect = key_active(KeyBinds{}, KeyAction::Collect, 0x79, [](int vk) { return vk == 'A'; });
+    if (h.frame(ui, key, p.s.character(), 720).collect) run_collect(p, 2);
+    check(p.inv().gold() == coins + 21 && p.in.stats().picked == picked + 1, "A with filter 2 takes just gold");
+    const auto left = p.in.ground_items().back().object;
+    interact::LootItem blade;
+    blade.type = 7901;
+    blade.category = rules::cat::Weapon;
+    blade.values.flags = 7u << 16;
+    p.in.drop_loot({blade}, hero.x, hero.y, hero.floor);
+    run_collect(p, 1);
+    check(p.in.stats().picked == picked + 3 && p.in.ground_item(left),
+          "filter 1 takes the rune and quality 7 weapon at level one and leaves the small potion");
+    while (p.inv().add_item(game::make_inventory_item(p.s.data(), potion.type, nullptr))) {
+    }
+    run_collect(p, 0);
+    const auto line = p.in.take_collect_voice();
+    check(line >= 18156 && line <= 18166 && !p.in.take_collect_voice() && p.in.ground_item(left) &&
+              p.in.pending() == interact::ActionKind::None,
+          "full backpack stops Collect, leaves the potion and queues one Seraphim voice line");
+}
 
 // Full backpack and an item on the pointer: a click into the world asks for the throw (0x6176CE) and no longer tries
 // the backpack.

@@ -100,7 +100,7 @@ struct MouseEventEntry {
     std::string text, function;
 };
 
-enum class ActionKind : uint8_t { None, Talk, Use, PickUp, Event };
+enum class ActionKind : uint8_t { None, Talk, Use, PickUp, Collect, Event };
 
 struct GroundItem {
     uint32_t object = 0;  // WorldObject in der Population (gezeichnet über das Modell des Typs)
@@ -143,6 +143,8 @@ public:
     bool can_click(const game::Creature& c) const;
     // Klick auf ein Objekt: Behälter öffnen, Tür bedienen, Gegenstand aufheben. false: kein benutzbares Objekt.
     bool click_object(uint32_t id);
+    void collect(int filter);
+    uint32_t take_collect_voice();
     // Klick auf eine Zelle: treppe.bin lenkt um, dann laufen. Bricht eine anstehende Handlung ab.
     // point: Zielpunkt in Welteinheiten (game::click_point), sonst die Mitte der Zelle.
     bool click_cell(const game::CellPos& c, const game::WayPoint* point = nullptr, game::Gait gait = game::Gait::Run);
@@ -446,6 +448,9 @@ private:
     uint64_t event_target_ = 0;
 
     // Handlung
+    static constexpr double kPickRange = 80.0;
+    int collect_filter_ = 0;
+    uint32_t collect_voice_ = 0;
     ActionKind action_ = ActionKind::None;
     uint32_t target_ = 0;
     double action_time_ = 0;

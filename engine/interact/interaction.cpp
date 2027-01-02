@@ -50,7 +50,6 @@ constexpr double kTalkReach = 100.0;
 constexpr double kTalkStart = 150.0;
 constexpr double kTalkEnd = 1500.0;
 constexpr double kUseRange = 300.0;
-constexpr double kPickRange = 80.0;
 constexpr double kInfoSeconds = 8.0;
 
 // Meldet einen aufgehobenen Gegenstand dem Ereignisbus (Karte #3344), außer Gold und was nicht in den Rucksack ging.
@@ -1090,7 +1089,9 @@ void Interaction::act(ActionKind k, uint32_t target) {
     action_ = ActionKind::None;
     if (k == ActionKind::Talk)
         talk_now(target);
-    else if (k == ActionKind::Use || k == ActionKind::PickUp)
+    else if (k == ActionKind::Collect) {
+        if (pick_up(target) && action_ == ActionKind::None) collect(collect_filter_);
+    } else if (k == ActionKind::Use || k == ActionKind::PickUp)
         use_now(target);
 }
 
@@ -1168,12 +1169,12 @@ void Interaction::update(double dt) {
             } else {
                 const double ox = o->has_point ? o->px : o->x, oy = o->has_point ? o->py : o->y;
                 const double d = hero_distance(ox, oy);
-                const double reach = action_ == ActionKind::PickUp ? kPickRange : 0.0;
-                if (reach > 0 && d <= reach) {
+                const bool pickup = action_ == ActionKind::PickUp || action_ == ActionKind::Collect;
+                if (pickup && d <= kPickRange) {
                     s_.game().stop();
                     act(action_, target_);
                 } else if (!walking) {
-                    const double limit = action_ == ActionKind::PickUp ? kTalkStart : kUseRange;
+                    const double limit = pickup ? kTalkStart : kUseRange;
                     if (hero_distance(o->x, o->y) <= limit || d <= limit)
                         act(action_, target_);
                     else if (!continue_walk())

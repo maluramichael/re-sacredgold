@@ -1112,6 +1112,7 @@ GameShell::InterfaceInput GameShell::read_interface_input(const UiInput& in, con
     hi.key_inventory = sf_.key_i || (manual && k_i);
     hi.key_character = sf_.key_c || (manual && k_c);
     hi.key_potion = sf_.space || (manual && k_space);
+    hi.key_collect = bound(KeyAction::Collect) && manual;
     hi.key_book = sf_.key_l || (manual && k_l);
     hi.key_escape = in.key_escape && !gf.chat_open;
     hi.dt = gf.dt;
@@ -1137,9 +1138,10 @@ hud::HudFrame GameShell::frame_interface(const UiInput& in, InterfaceInput& ii, 
         hf.escape_used || w.trade.escape_used || w.book.escape_used || wf.escape_used || w.horse.escape_used;
     if (!hf.message.empty()) log_line("Oberfläche: %s", hf.message.c_str());
     if (hf.open_options) flow_.escape();
-    if (hf.drop_held && !hf.over_ui && !interact_->blocks_world() && !s.host().cinema() &&
-        !(s.has_combat() && s.combat().hero_dead()))
-        WorldControl::throw_item(world_targets(), in.mouse_x, in.mouse_y);
+    if (!interact_->blocks_world() && !s.host().cinema() && !(s.has_combat() && s.combat().hero_dead())) {
+        if (hf.collect) interact_->collect(settings_.opt.pickup_auto);
+        if (hf.drop_held && !hf.over_ui) WorldControl::throw_item(world_targets(), in.mouse_x, in.mouse_y);
+    }
     return hf;
 }
 
@@ -1299,7 +1301,7 @@ void GameShell::update_world(double dt, double day_minutes) {
 
 // PlaySound: eine Zeile zur Zeit, die neue löst die alte ab, das Schließen des Fensters beendet sie (0x693FB0).
 void GameShell::play_script_voice() {
-    uint32_t line = 0;
+    uint32_t line = interact_ ? interact_->take_collect_voice() : 0;
     for (const std::string& snd : session_->host().take_sounds())
         if (const uint32_t id = script_sound_id(snd)) line = id;
     const bool talking = interact_ && interact_->window_open();

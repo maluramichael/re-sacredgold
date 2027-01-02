@@ -208,7 +208,7 @@ MapFrame WorldMapWindow::before_hud(const UiScale& us, HudInput& in, const MapIn
     out.over_ui = true;
     out.click_used = out.click_used || in.left_pressed || in.right_pressed;
     in.left_pressed = in.right_pressed = false;
-    in.key_inventory = in.key_character = in.key_potion = in.key_book = false;
+    in.key_inventory = in.key_character = in.key_potion = in.key_collect = in.key_book = false;
     in.mouse_x = in.mouse_y = -1;
     return out;
 }

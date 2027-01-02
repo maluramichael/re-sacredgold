@@ -29,7 +29,7 @@ Alle Lagen in virtuellen Pixeln der 1024 x 768-Fläche, dort deckungsgleich mit 
 | Tooltip | Grund schwarz Alpha 0,5, Rand 21/34/55, Zeilen zu 20 Pixeln ab 4 Pixel innen, 16 Pixel vom Schirmrand; Gegenstand rechts neben seinem Rechteck, Knopftexte mittig 20 über dem Knopf | interface.md "The tooltip" |
 | Mauszeiger | `MOUSE_MAIN.TGA` 64 x 64 bei Maßstab 1, Spitze am Punkt; mit gehaltenem Gegenstand dessen Bild mittig am Zeiger, ohne Pfeil | cursor.md, inventory.md §6; Windows-Zeiger im Spiel ausgeblendet |
 
-Tasten: I öffnet und schließt Inventar, Ausrüstung und Statistik zusammen (inventory.md §1); C nur die Statistik (eigene Ergänzung, das Original hat keine Taste dafür); Esc schließt zuerst offene Fenster, erst dann öffnet es das Esc-Menü (eigene Festlegung nach der Reihenfolge des Originals für das Hilfefenster, interface.md "The help screen"); Leertaste trinkt einen Heiltrank (inventory.md §7). Der Knopf Optionen öffnet das Esc-Menü; Der Knopf Buch öffnet das Questbuch; Karte und Einsammeln melden nur, dass ihr Fenster fehlt.
+Tasten: I öffnet und schließt Inventar, Ausrüstung und Statistik zusammen (inventory.md §1); C nur die Statistik (eigene Ergänzung, das Original hat keine Taste dafür); Esc schließt zuerst offene Fenster, erst dann öffnet es das Esc-Menü (eigene Festlegung nach der Reihenfolge des Originals für das Hilfefenster, interface.md "The help screen"); Leertaste trinkt einen Heiltrank (inventory.md §7). Der Knopf Optionen öffnet das Esc-Menü; Der Knopf Buch öffnet das Questbuch; The map button opens the world map. Collect (default A) sends the hero to nearby loot using `pickup_auto` (0x4EC330, 0x4EC560).
 
 ## Töne der Oberfläche
 

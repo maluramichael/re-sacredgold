@@ -232,7 +232,7 @@ constexpr Text kLabels[] = {
     {"autosave_now", "Save now", "Jetzt speichern"},
     {"explore_map", "Map shows explored ground", "Karte zeigt Erkundetes"},
     {"pickup_anim", "Pick-up animation", "Aufheb-Animation"},
-    {"pickup_auto", "Pick up automatically", "Automatisch aufheben"},
+    {"pickup_auto", "Collect filter", "Sammelfilter"},
     {"auto_track", "Track the attacked enemy", "Angegriffenen Gegner verfolgen"},
     {"compare_tooltip", "Item tooltip compares with worn", "Tooltip vergleicht mit Getragenem"},
     {"performance_display", "Performance display", "Leistungsanzeige"},
@@ -302,8 +302,8 @@ constexpr Text kHints[] = {
      "Links und rechts blättern; Ziffern und Enter gehen zu einer Nummer."},
     {"tp_hero", "From the main menu a new hero is made in every case.",
      "Aus dem Hauptmenü entsteht in jedem Fall ein neuer Held."},
-    {"pickup_auto", "0 everything, 1 gold and unique items, 2 gold only.",
-     "0 alles, 1 Gold und Einzigartiges, 2 Gold."},
+    {"pickup_auto", "Collect (default A): 0 all, 1 gold, runes, special potions and gear by level, 2 gold.",
+     "Sammeln (Standard A): 0 alles, 1 Gold, Runen, besondere Tränke und Ausrüstung nach Stufe, 2 Gold."},
     {"detail_level", "0 low, 1 medium, 2 high.", "0 niedrig, 1 mittel, 2 hoch."},
     {"screen_quake", "Heavy landings, explosions and the steps of big demons shake the picture.",
      "Schwere Landungen, Explosionen und die Schritte großer Dämonen lassen das Bild beben."},
@@ -356,7 +356,7 @@ constexpr Text kHints[] = {
 // Zeilen, die erst nach einem Neustart wirken bzw. die das Spiel noch nicht auswertet (wie die Zeilen des
 // Optionsfensters des Originals: gespeichert, ohne Wirkung; docs/launcher.md Reiter Controls).
 constexpr const char* kRestart[] = {"vsync"};
-constexpr const char* kNoEffect[] = {"detail_level", "fsaa", "pickup_anim", "pickup_auto", "auto_track"};
+constexpr const char* kNoEffect[] = {"detail_level", "fsaa", "pickup_anim", "auto_track"};
 
 template <size_t N>
 bool listed(const char* const (&list)[N], const std::string& id) {
