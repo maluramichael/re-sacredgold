@@ -1079,12 +1079,10 @@ void Combat::world_tick() {
             sit = rules::RegenSituation::InFight, hero_.survived += kTick;
         else if (nearest <= kEnemyNear)
             sit = rules::RegenSituation::EnemyNear;
-        float factor = 1.0f;
-        for (const rules::SkillSlot& sk : s_.character().sheet().skills)
-            if (sk.id == 10 && sk.level > 0)
-                factor = 1.0f + rules::skill_curve(balance_.curve(rules::bal::HP_VW), sk.level) * 0.01f;
-        factor *= arts_->health_regen_factor();
-        const int value = rules::regeneration_value(hero_block().attributes[rules::kPhysRegen], factor);
+        // The active effect is truncated before Constitution (0x57C367, 0x567D62).
+        const auto& block = hero_block();
+        const int base = static_cast<int>(float(block.health_regen_base) * arts_->health_regen_factor());
+        const int value = static_cast<int>(base + base * double(block.health_regen_bonus) * 0.01);
         const int gain = hero_.regen.tick(value, rules::regeneration_rate(balance_, sit), float(kTick), hero_health(),
                                           hero_max_health());
         if (gain > 0) set_hero_health(hero_health() + gain);

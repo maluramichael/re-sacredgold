@@ -90,6 +90,8 @@ Creature_Teleport 0x54D9D0 f
 Creature_Stop 0x54E6D0 f
 Drop_RuneFactor 0x5598B0 f
 Drop_OneCall 0x559BF0 f
+Stats_RegenerationTick 0x562730 f
+Stats_ApplySkills 0x566070 f
 Stats_AttackRecord 0x568D70 f
 Stats_MatchFoeClass 0x56900D l
 Creature_ResolveStrike 0x56B130 f

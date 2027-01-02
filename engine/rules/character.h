@@ -179,7 +179,9 @@ struct CombatBlock {
     std::map<int, int> art_bonus;                         // Items: Wirkung (Kunst) -> Stufen
     std::map<int, int> set_art_bonus;                     // Sets: Kunst -> Stufen
     AllArtsBonus all_arts;                                // Sets, 844, 845: every art or every one of a kind
-    float spell_regen_bonus = 0, art_regen_bonus = 0;     // Prozent (813, 814, Sets)
+    int health_regen_base = 0;                            // Twice physical regeneration before gear (0x579C3C)
+    float health_regen_bonus = 0;                         // Constitution, percent
+    float spell_regen_bonus = 0, art_regen_bonus = 0;     // Percent from gear, sets and Meditation
     int luck = 0;                                         // 840
     float experience_percent = 0, experience_factor = 1;  // 843, Set 19
     float critical = 0;                                   // 859

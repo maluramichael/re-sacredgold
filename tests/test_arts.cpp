@@ -1,6 +1,42 @@
 // Kampfkünste und Zauber im Spiel (engine/game/arts.h, docs/module-combat.md "Kampfkünste im Spiel").
 #include "art_fixture.h"
 #include "hud/hero_item_sink.h"
+#include "hud/hud_text.h"
+
+SACRED_TEST_DATA(combat_regeneration_skills) {
+    for (const bool gear : {false, true}) {
+        ArtFixture f(game_dir, 1);
+        game::HeroCharacter::Restore r;
+        r.sheet = f.ch().sheet();
+        r.sheet.skills = {{10, gear ? 9 : 10}, {12, 1}};
+        r.health = 1;
+        r.arts.push_back({1, 18, 1, 0, 1, 0, 1, 2});
+        auto blade = game::make_inventory_item(f.s->data(), 7901);
+        if (gear) {
+            blade.values.bonus_effect[0] = 609;
+            blade.values.bonus_effect[1] = 611;
+            blade.values.bonus_effect[2] = 818;
+            blade.values.bonus_effect[3] = 813;
+            blade.values.bonus_value[0] = blade.values.bonus_value[1] = 1;
+            blade.values.bonus_value[2] = 10;
+            blade.values.bonus_value[3] = 20;
+        }
+        check(r.inventory.add_equipped(blade, rules::kRightHand) != 0, "Equip the Seraphim blade");
+        f.ch().restore(std::move(r));
+        const auto sheet = hud::stats_view(f.ch());
+        check(sheet.skills.size() == 2 && sheet.skills[0].level == 10 && sheet.skills[1].level == (gear ? 2 : 1) &&
+                  sheet.attributes[rules::kPhysRegen] == (gear ? 32 : 22) && sheet.attributes[rules::kMagRegen] == 22 &&
+                  sheet.max_health == (gear ? 209 : 169),
+              "Native Seraphim sheet with maximum health " + num(sheet.max_health));
+        f.run(0.1);
+        const float speed = (2 - f.remaining(18)) * 10;
+        const float bonus = gear ? 20 + 12 + 576.0f / 51 : 12;
+        check(std::fabs(speed - (1 + bonus / 100) * 1.22f) < 0.001f, "Meditation spell speed " + num(speed));
+        f.run(15.9);
+        check(std::fabs(f.ch().block().health_regen_bonus - 49.9322f) < 0.001f && f.ch().health() == 33,
+              "Constitution 10 takes 1 HP to 33 in 160 ticks, got " + num(f.ch().health()));
+    }
+}
 
 // Ohne Spieldaten: die Tabellen aus der Exe, die Bilder je Kunst und die Abläufe.
 SACRED_TEST(combat_arts_tables) {

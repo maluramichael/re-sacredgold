@@ -296,6 +296,7 @@ struct SkillEffects {
     float speed = 0;    // Angriffstempo
     float armor[kDamageKinds] = {};
     int constitution = 0;
+    float meditation = 0;
 };
 
 // Fertigkeiten wie 0x566070: jede Kurve addiert v/100 zu ihrem Faktor (belegt an den Kreaturen 51, 200, 32:
@@ -328,6 +329,9 @@ SkillEffects apply_skills(const Balance& b, const std::vector<SkillSlot>& skills
                 break;
             case 10:
                 e.constitution = s.level;
+                break;
+            case 12:
+                e.meditation = skill_curve(b.curve(bal::Med), s.level);
                 break;
             case 11: {
                 const uint32_t k[4] = {bal::R_Ph, bal::R_Fe, bal::R_Ma, bal::R_Gi};
@@ -615,7 +619,10 @@ CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_rec
     k.art_bonus = std::move(items.arts);
     k.set_art_bonus = sets.arts;
     k.all_arts = {sets.all_arts, items.spells, items.weapon_arts};
-    k.spell_regen_bonus = items.spell_regen + sets.spell_regen * 100.0f;
+    // Both skills include equipment levels (0x5660C1), only the health base precedes gear.
+    k.health_regen_base = regeneration_value(a0[kPhysRegen]);
+    k.health_regen_bonus = skill_curve(b.curve(bal::HR_AW), e.constitution);
+    k.spell_regen_bonus = items.spell_regen + sets.spell_regen * 100.0f + e.meditation;
     k.art_regen_bonus = items.art_regen;
     // NOLINTNEXTLINE(bugprone-incorrect-roundings): wie die Exe: 0,5 addieren und abschneiden
     k.luck = static_cast<int>(items.luck * (1.0f + sets.luck) + 0.5f);

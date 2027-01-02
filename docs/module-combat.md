@@ -147,7 +147,7 @@ Read in the exe (SAC-9339): the decision at `0x532BD6` to `0x533050`, the rising
 
 ### Regeneration
 
-`rules::RegenAccumulator` je Takt der Welt (übernommen, `fight.md` "Health", `0x562730`): Wert 2 a3 mal Faktor der Fertigkeit 10 (Kurve HP_VW wie beim Leben, vermutet); der Held mit RegInFight, solange ein Feind bis 350 steht oder er in den letzten 2 s geschlagen hat oder getroffen wurde, RegEnemyNear mit einem wachen Feind bis 1.000, sonst RegNoEnemy; Kreaturen immer RegInFight. Belegt (`combat_regeneration`): ohne Feind 60 → 73 Leben in 10 s (Wert 44, 1,38 je Sekunde), mit einem Feind in 16 Zellen 60 → 65.
+The world tick reads the stored regeneration value at `0x562A22` every 0.1 seconds. Constitution scales the health recovered from the physical attribute before gear. Meditation speeds spell recovery (see [rules](module-rules.md)). The hero uses RegInFight within 350 units of a foe or for two seconds after a hit in either direction, RegEnemyNear within 1,000 units of an awake foe and RegNoEnemy otherwise. Creatures use RegInFight. In `combat_regeneration` health rises from 60 to 73 in ten seconds alone and to 65 with a foe 16 cells away.
 
 Sacred hat kein Mana; die zweite Regeneration des Originals ist die der Kampfkünste (`rules::tick_arts`), sie läuft in "Kampfkünste im Spiel". Den Heiltrank auf der Leertaste trinkt das Paket hud (`Hud::drink` über `HeroCharacter::set_health`). Welchen Trank die Taste nimmt: `module-rules.md` "Potions".
 
