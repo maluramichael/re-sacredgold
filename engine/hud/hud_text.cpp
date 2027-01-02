@@ -96,6 +96,29 @@ static void add_skill_requirement(const GameData& gd, const ItemValues& v, const
     out.push_back({label(needed, std::to_string(v.skill_level)), have >= v.skill_level ? kWhite : kRed});
 }
 
+// How much the item slows this hero: weapons the attack (1169), armour the walk (1168). 0x5C5E63, 0x5C8B00.
+static void add_slowing_line(const GameData& gd, const game::InventoryItem& it, const game::HeroCharacter& hero,
+                             std::vector<TipLine>& out) {
+    const auto level_of = [&](int skill) {
+        for (const rules::SkillSlot& s : hero.block().skills)
+            if (skill != 0 && s.id == skill) return s.level;
+        return 0;
+    };
+    const bool weapon = it.category == rules::cat::Weapon;
+    double share = 1;
+    if (weapon) {
+        const int skill = rules::weapon_skill_of(it.weapon_kind, int((it.values.flags >> 8) & 0xFF));
+        share = rules::weapon_speed_share(it.values.level, hero.level(), level_of(skill));
+    } else if (rules::is_armour(it.category)) {
+        share =
+            rules::armour_pace_share(rules::armour_piece(gd, it.values), hero.level(), level_of(rules::kSkillArmour));
+    }
+    if (std::fabs(share) <= 0.01 || std::fabs(share - 1) <= 0.01) return;
+    char value[32];
+    std::snprintf(value, sizeof(value), "- %5.2f%%", 100 - share * 100);
+    out.push_back({label(res_text(gd, weapon ? 1169 : 1168), value), kWhite});
+}
+
 std::vector<TipLine> item_tooltip(const GameData& gd, const game::InventoryItem& it, const game::HeroCharacter& hero,
                                   const uint32_t* price) {
     std::vector<TipLine> out;
@@ -122,6 +145,7 @@ std::vector<TipLine> item_tooltip(const GameData& gd, const game::InventoryItem&
     if (hi > 0) out.push_back({label(res_text(gd, 1176), std::to_string(lo) + "-" + std::to_string(hi)), kGreen});
     if (prot > 0 && it.category != rules::cat::Weapon)
         out.push_back({label(res_text(gd, 1177), std::to_string(prot)), kGreen});
+    add_slowing_line(gd, it, hero, out);
     if (v.level) out.push_back({label(res_text(gd, 1070), std::to_string(v.level)), kWhite});
     if (v.attack) out.push_back({label(res_text(gd, 1074), fmt("%+d", v.attack)), kWhite});
     if (v.defense) out.push_back({label(res_text(gd, 1075), fmt("%+d", v.defense)), kWhite});

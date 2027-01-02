@@ -372,6 +372,7 @@ void Combat::make_creature_block(const Creature& c, const CreatureRecord& rec, C
         if (w && v.type == w->id()) family = int((v.flags >> 8) & 0xFF);
     gear.weapon_skill = rules::weapon_skill_for(
         kind, family, holds_weapon(hands[rules::kRightHand]) && holds_weapon(hands[rules::kLeftHand]));
+    gear.burden = rules::gear_burden(g, gear.items);
     f.block = rules::compute_creature_block(balance_, own, f.level, difficulty_, false, champion, gear);
     // 0x569030 also counts mark 8 (0x43C700) as ranged, even without a bow.
     const CasterKind caster = caster_kind(c.type);

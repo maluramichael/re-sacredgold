@@ -929,8 +929,8 @@ void HeroArts::begin(bool at_order) {
     const int32_t type = c_.hero_type();
     const MotionTiming m = a.slot ? c_.timing(type, FightMotion::Slot, a.weapon_class, a.slot)
                                   : c_.timing(type, FightMotion::Attack, a.weapon_class, 0);
-    // Zauber im Tempo des Wirkens 120 (+0x3E), Künste im Angriffstempo oder bei 100, alles mal GameSpeed.
-    const int speed = spell ? 120 : clip.attack_speed ? hero().block().attack_speed : 100;
+    // Zauber im Tempo des Wirkens (+0x3E), Künste im Angriffstempo oder bei 100, alles mal GameSpeed.
+    const int speed = spell ? hero().block().cast_speed : clip.attack_speed ? hero().block().attack_speed : 100;
     float factor = clip.rate;
     if (a.style == ArtStyle::Jump) {
         // Sprung (0x505C99): Tempo nach der Weite, hier mindestens 1 (das Original gibt bei 495 bis 500 die 0).

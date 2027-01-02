@@ -151,8 +151,6 @@ bool knockdown(Random& r, int attacker_level, int own_level, int damage, int hea
                int& new_damage);
 
 // ---- Tempo ------------------------------------------------------------------------------------------------
-// Angriffstempo bei zu hoher Itemstufe (0x57C6BB): R > v + S: floor(speed ((S + v + 9) / (R + 9))^2), min 100.
-int attack_speed_item_penalty(int speed, int item_level, int hero_level, int skill_level);
 // Tempo der Angriffsbewegung: Angriffstempo / 100 * Kette * GameSpeed * Eigenfaktor der Bewegung.
 float attack_clip_rate(const Balance& b, int attack_speed, float chain = 1.0f, float motion_factor = 1.0f);
 

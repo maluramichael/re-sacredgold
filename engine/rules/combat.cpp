@@ -373,12 +373,6 @@ bool knockdown(Random& r, int attacker_level, int own_level, int damage, int hea
 
 // ---- Tempo ------------------------------------------------------------------------------------------------
 
-int attack_speed_item_penalty(int speed, int item_level, int hero_level, int skill_level) {
-    if (item_level <= hero_level + skill_level) return speed;
-    const double q = double(skill_level + hero_level + 9) / double(item_level + 9);
-    return std::max(100, static_cast<int>(double(speed) * q * q));
-}
-
 float attack_clip_rate(const Balance& b, int attack_speed, float chain, float motion_factor) {
     return float(attack_speed) / 100.0f * chain * b.f(bal::GameSpeed) * motion_factor;
 }

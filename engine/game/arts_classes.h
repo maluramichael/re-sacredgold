@@ -16,7 +16,7 @@ struct ArtMotion {
     ArtStyle style = ArtStyle::None;
     int slot = 0;               // Bewegungsplatz (0 ein Angriffsschlag)
     float rate = 1.0f;          // Faktor des Tempos
-    bool attack_speed = false;  // Angriffstempo (sonst 100; Zauber 120)
+    bool attack_speed = false;  // Angriffstempo (sonst 100; Zauber cast_speed)
     double share = 0.35;        // Zauber: Anteil der Bewegung, der noch aussteht, wenn er wirkt (0x521D60)
     uint16_t cast_sound = 0;    // Ton zu Beginn des Wirkens
     uint16_t act_sound = 0;     // Ton bei der Tat

@@ -137,8 +137,27 @@ Weitere Regeln (übernommen, Vektoren belegt in `rules_effects`):
 - Kritisch 859 (100, 100, 98): Schaden floor(m d/10), m = rand() % 11 + 15 (· 1,5 bis 2,5).
 - Gift (OS `0x56DFB3`, `0x560340`): nur bei p > q (belegt Exe, `0x56DFCF`), wirkt bei p − q > 99 oder > rand() % 100 + 1; Takt (dt ≤ 0,3 s) gesammelt = floor(dt v 100 + gesammelt), ab 100 und > 99 v Schaden max(1, floor(gesammelt/100)). Belegt: etwa 8 je Sekunde bei v = 8. Vermutet: v = (p − q) · 0,1 und Dauer p/q (OS beschreibt den Wert unklar).
 - Niederschlag (OS `0x56E366`): (Angreiferstufe − 4 + (rand() & 1)) > eigene Stufe und Schaden ≥ Leben, höchstens zweimal bis zur nächsten vollen Heilung; ein Neuntel des Lebens bleibt, höchstens bis auf 1. Belegt: 17 Leben, Goblin L15: auf 1, noch einmal, der dritte Treffer tötet.
-- Angriffstempo 140 (Platin/Niob feindlich 170/200, Gang 160/190), Items 811 und Waffenfertigkeit SP, in 100..220 (OS `0x584FE0`); zu hohe Itemstufe floor(speed ((S + v + 9)/(R + 9))²), mindestens 100 (OS `0x57C6BB`), belegt: 140 → 48 → 100; Bewegungstempo Tempo/100 · Kette · GameSpeed · Eigenfaktor (OS `0x4E5229`). Belegt (Test `rules_curves`): Gladiator 146/174/220.
+- Speeds of a figure and what gear above its level costs: section "Speeds" below. Rate of the strike motion: speed / 100 · chain · GameSpeed · own factor of the motion (OS `0x4E5229`). Proven (test `rules_curves`): Gladiator 146/174/220.
 - Fernkampf (OS `0x56B449`): A-Faktor 1 bis FernAWMin 250, linear bis 0,75 bei FernAWMax 1.000, dahinter 0,25.
+
+### Speeds
+
+Read in the original (`Stats_Recompute`, `0x5796A0`). Code: `engine/rules/gear_burden.*`, used by `compute_hero_block` and `compute_creature_block`. Tests: `tests/test_speeds.cpp`.
+
+| | Attack (`+0x3C`) | Cast (`+0x3E`) | Pace (`+0x40`) | Lowest |
+|---|---|---|---|---|
+| Wood Elf, type 5 (`0x579ADA` to `0x579AEF`, `0x57D1B7` to `0x57D1DF`) | 100 | 100 | 120 | 80 |
+| everyone else (`0x579AF5` to `0x579B01`, `0x57D299` to `0x57D2BC`) | 140 | 120 | 130 | 100 |
+
+Hostile creatures start at 170 and pace 160 on Platinum, 200 and 190 on Niobium. The highest is 220.
+
+Order: start value, items (811 attack, 812 pace) and sets, running arts as a factor on all three (`0x57C37D`), the skill of the weapon on the attack, gear above the level, the night form of the Vampiress (15 off all three, `0x57CA2E`), limits.
+
+- **Weapons** (`0x57C6BB` to `0x57C7A0`): the highest own level `R` (`+0x19` of the item values, not the required level at `+0x14`) of the held weapons counts. Above hero level `v` plus skill `S` of what is held, `((S + v + 9) / (R + 9))²` of the attack speed is left. Example: staff 3809, level 8, at level 1: 140 to 48, held at 100.
+- **Armour** (`0x579FBF` to `0x57A153`): categories 6, 13, 17 to 19 and 21 to 25. The same share with the armour skill (11), but only `W` percent of the loss reach the pace: `1 - W / 100 · (1 - share)`. `W` is word 6 of the template in `wpmod.bin`; no template, 0 or 1000 and more: no loss. Of all pieces only the worst counts.
+- **Tooltip** (`0x5C5E63` to `0x5C5F7B`, values from `0x5C8B00`): text 1169 for weapons, 1168 for armour and shields, then the loss as `- %5.2f%%`, between the protection and the level. Not shown when 1 percent or less is lost or left. A weapon is judged by its own skill here (`0x578ED0` with its type), not by what the hero holds.
+
+Not rebuilt: items with a bonus of condition `0x2000` and a level far above the hero take one single point off the cast speed (`0x57C9DC` subtracts the share instead of multiplying), and the higher limit of 260 under flag `0x10000` (`0x57D153`).
 
 ### Erfahrung für Tötungen
 

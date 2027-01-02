@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "rules/balance.h"
+#include "rules/gear_burden.h"
 #include "rules/item_sets.h"
 #include "rules/types.h"
 
@@ -168,6 +169,7 @@ struct CombatBlock {
     PerKind spell_factor{1, 1, 1, 1};             // +0x96 + +0xB6: Schäden der Zauber (nur Held)
     float attack_factor = 1, defense_factor = 1;  // +0xE6, +0xEA
     int attack_speed = 140;                       // +0x3C
+    int cast_speed = 120;                         // +0x3E
     int pace = 130;                               // +0x40
     int max_health = 0;
     std::array<uint8_t, kDamageKinds * kDifficulties> damping{};  // Creature.pak +0x42 [Art][Schwierigkeit]
@@ -196,11 +198,14 @@ struct CreatureGear {
     bool armed = false;
     bool ranged = false;    // Waffenklasse 7, 12, 13, 14 (0x54A2A0)
     int weapon_skill = 24;  // weapon_skill_for
+    GearBurden burden;      // gear_burden of the items
 };
 // Fertigkeit, die zu dem gehört, was eine Figur hält (0x578ED0, items und fight.md): 6 zwei Waffen, 13 Klasse oder
 // Familie 10, 24 unbewaffnet, 4 Familie unter 5 oder 10, 5 Familien 5, 6, 22, 3 Familien 21, 23, 24, 7 Klassen 7, 12,
 // 13, 14, sonst 0. family: Bits 8..15 der Flags des Wertesatzes.
 int weapon_skill_for(int weapon_class, int family, bool two_weapons);
+// The skill a weapon asks for by itself, in the hand or not (0x578ED0 with a type).
+int weapon_skill_of(int weapon_kind, int family);
 
 // Kreatur auf Stufe L: Attribute, Kreaturboni (+0x2A, +0x36), Schaden der Waffe oder waffenlos, Widerstände, A, D,
 // Tempo, Leben (mit Stufenkurve und ProzHP der Schwierigkeit).
@@ -219,7 +224,9 @@ struct HeroInput {
     // Waffenart -> Fertigkeit ist in den Quellen nicht ausgeschrieben (offen); der Aufrufer legt sie fest.
     int weapon_skill = 0;
     SetSums sets;             // getragene Sets (rules::set_sums); Kreaturen haben keine
-    bool night_form = false;  // Nachtform der Vampirin: 15 weniger Angriffstempo und Gang (0x57CA2E)
+    bool night_form = false;  // Nachtform der Vampirin: 15 weniger auf jedes Tempo (0x57CA2E)
+    float speed_factor = 1;   // of running arts, on all three speeds
+    GearBurden burden;        // gear_burden of what is worn
 };
 // Held: Items zuerst (801..820), dann Sets, dann Fertigkeiten; Kurven nach Balance.bin.
 CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_record, const HeroInput& in);

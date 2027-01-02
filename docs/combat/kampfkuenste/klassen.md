@@ -83,7 +83,7 @@ Aufbau (#3708): jede Klasse hat ihre Datei `engine/game/arts_<klasse>.cpp` (glad
 |---|---|---|
 | Effect 12 (1048, Reiki 32) | the regeneration value `+0x138` is multiplied by 1 + v and truncated; several multiply. 32 is 2.5 times at level 1, 1048 1.25 | Ghidra `Stats_Recompute` `0x57C35D` to `0x57C378` |
 | 24 fire skin | deflects arrows (effect 0x19, level L), D and fire resistance at once, 2 + 3 L fire once a second to foes within 120 | OpenSacred |
-| 27 cataract | attack (A) and effect 28 (attack speed and pace), 1.6 s over the cast rate after the act | OpenSacred, record pairs |
+| 27 cataract | attack (A) and effect 28 (attack speed, cast speed and pace), 1.6 s over the cast rate after the act | OpenSacred, record pairs |
 | 28 gust | the twister (vtable `0x8980E4`) starts effect 0x19 only and never applies the record's pairs: no stats. It strikes 2 + L physical within 125 once a second and loops sound 2017 | Ghidra `0x788D90`, `0x7888E0` |
 | 28 disarming | rolled at each strike (`0x5ACFEF`): sure at level 0 or above the creature's level M by more than 3, else 1 in 3 (M - L + 6) + 1. Followers and players keep their things. Right hand, else left, else armour, else helmet, thrown down beside it; A and physical resistance fall to a fifth, D to a third | Ghidra `0x4E9900` |
 | 30 shield wall | effects 0x19 and 0x1A at once, the resistances about 1 s later. A turned spell is dropped; only 1046 shares its damage | OpenSacred |

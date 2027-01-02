@@ -37,6 +37,24 @@ ItemFootprint item_footprint(uint32_t type, int category, const WeaponRecord* w)
     }
 }
 
+bool is_armour(int category) {
+    switch (category) {
+        case cat::Armour:
+        case cat::Shield:
+        case cat::Helmet:
+        case cat::Boots:
+        case cat::Belt:
+        case cat::Shoulder:
+        case cat::Arms:
+        case cat::Greaves:
+        case cat::Gloves:
+        case cat::Wings:
+            return true;
+        default:
+            return false;
+    }
+}
+
 // ---- Vorlagen --------------------------------------------------------------------------------------------
 
 const WeaponModTemplate* find_template(const WpmodBin& wpmod, uint32_t type) {

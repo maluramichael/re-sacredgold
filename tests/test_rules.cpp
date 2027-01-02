@@ -517,8 +517,8 @@ SACRED_TEST(rules_effects) {
     check(f1 && f2 && !f3 && health == 1,
           "Niederschlag: L1 bei 17 Leben, Goblin L15: fällt auf 1, noch einmal, "
           "der dritte Treffer tötet (OS fight.md \"A knock-down\")");
-    check(attack_speed_item_penalty(140, 8, 1, 0) == 100 && attack_speed_item_penalty(140, 5, 10, 0) == 140,
-          "Itemstufe über Held: 140 (10/17)^2 = 48 -> 100 (Stab 3809, OS fight.md)");
+    check(int(140 * weapon_speed_share(8, 1, 0)) == 48 && weapon_speed_share(5, 10, 0) == 1,
+          "Itemstufe über Held: 140 (10/17)^2 = 48 (Stab 3809, OS fight.md)");
 }
 
 SACRED_TEST_DATA(rules_kill_experience) {

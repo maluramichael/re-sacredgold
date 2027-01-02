@@ -361,6 +361,25 @@ float with_bonus(float value, float factor, float flat, float extra) {
     return ((factor == 0 ? 0 : value / factor) + flat) * (factor + extra);
 }
 
+int level_of(const std::vector<SkillSlot>& skills, int id) {
+    for (const SkillSlot& s : skills)
+        if (id != 0 && s.id == id) return s.level;
+    return 0;
+}
+
+// What gear above the wearer's level takes, before the limits (0x57C6BB..0x57CA1F).
+void slow_by_gear(Speeds& speeds, const GearBurden& gear, int level, const std::vector<SkillSlot>& skills,
+                  int weapon_skill) {
+    speeds.attack = int(speeds.attack * weapon_speed_share(gear.weapon_level, level, level_of(skills, weapon_skill)));
+    speeds.pace = int(speeds.pace * armour_pace_share(gear, level, level_of(skills, kSkillArmour)));
+}
+
+void set_speeds(CombatBlock& k, const Speeds& speeds) {
+    k.attack_speed = within_speed_limits(speeds.attack, k.creature_type);
+    k.cast_speed = within_speed_limits(speeds.cast, k.creature_type);
+    k.pace = within_speed_limits(speeds.pace, k.creature_type);
+}
+
 }  // namespace
 
 // 0x568D70: each side gets a fresh record. Flat additions precede the factors at 0x569E9C.
@@ -395,6 +414,17 @@ int weapon_skill_for(int weapon_class, int family, bool two_weapons) {
     if (family == 21 || family == 23 || family == 24) return 3;
     if (weapon_class == 7 || weapon_class == 12 || weapon_class == 13 || weapon_class == 14) return 7;
     return 0;
+}
+
+int weapon_skill_of(int weapon_kind, int family) {
+    if (family < 5) return 4;
+    if (family == 5 || family == 6 || family == 22) return 5;
+    if (family == 21 || family == 23 || family == 24) return 3;
+    if (weapon_kind == 7 || weapon_kind == 12 || weapon_kind == 13 || weapon_kind == 14) return 7;
+    if (family == 30 || family == 31) return 7;
+    if (weapon_kind == 8) return 6;
+    if (family == 10) return 13;
+    return weapon_kind == 0 ? 24 : 0;
 }
 
 CombatBlock compute_creature_block(const Balance& b, const CreatureRecord& c, int level, Difficulty d, bool boss,
@@ -462,15 +492,10 @@ CombatBlock compute_creature_block(const Balance& b, const CreatureRecord& c, in
     if (armor > 0)
         for (int i = 0; i < kDamageKinds; ++i) k.resistance[i] *= 1.0f + e.armor[i] / 100.0f;
     set_ratings(k, items, e);
-    k.attack_speed = std::clamp(140 + items.speed + int(e.speed), 100, 220);
-    // Gegenstände über der eigenen Stufe bremsen (0x57C6BB..0x57C7A0).
-    int asked = 0, practised = 0;
-    for (const ItemValues* v : gear.items)
-        if (v) asked = std::max(asked, int(v->required_level));
-    for (const SkillSlot& sk : skills)
-        if (sk.id == gear.weapon_skill) practised = sk.level;
-    k.attack_speed = attack_speed_item_penalty(k.attack_speed, asked, k.level, practised);
-    k.pace = 130;
+    Speeds speeds = start_speeds(k.creature_type);
+    speeds.attack += items.speed + int(e.speed);
+    slow_by_gear(speeds, gear.burden, k.level, skills, gear.weapon_skill);
+    set_speeds(k, speeds);
     if (!k.hero && (d == Difficulty::Platinum || d == Difficulty::Niobium)) {
         k.attack_speed = d == Difficulty::Platinum ? 170 : 200;
         k.pace = d == Difficulty::Platinum ? 160 : 190;
@@ -564,13 +589,17 @@ CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_rec
     k.resistance = resistances(b, st, a, items.resist, 0, resist_factor, &k.resistance_factor);
     for (int i = 0; i < kDamageKinds; ++i) k.resistance[i] *= 1.0f + e.armor[i] / 100.0f;
     set_ratings(k, items, e);
-    // Die Nachtform der Vampirin nimmt vor den Grenzen 15 von den Tempi (0x57CA2E), der Gang hält dann mindestens 100
-    // (0x57D2A8).
-    const int night = in.night_form ? 15 : 0;
-    k.attack_speed = std::clamp(140 + items.speed + sets.attack_speed + int(e.speed) - night, 100, 220);
-    k.pace = 130 + items.pace;
-    if (sets.pace_factor > 0) k.pace = static_cast<int>(float(k.pace) * sets.pace_factor);
-    if (in.night_form) k.pace = std::max(100, k.pace - night);
+    Speeds speeds = start_speeds(k.creature_type);
+    speeds.attack += items.speed + sets.attack_speed;
+    speeds.pace += items.pace;
+    if (sets.pace_factor > 0) speeds.pace = static_cast<int>(float(speeds.pace) * sets.pace_factor);
+    for (int* speed : {&speeds.attack, &speeds.cast, &speeds.pace})  // effect 28 (0x57C37D), before the skills
+        *speed = static_cast<int>(float(*speed) * in.speed_factor);
+    speeds.attack += int(e.speed);
+    slow_by_gear(speeds, in.burden, k.level, skills, in.weapon_skill);
+    if (in.night_form)  // 0x57CA2E
+        for (int* speed : {&speeds.attack, &speeds.cast, &speeds.pace}) *speed -= 15;
+    set_speeds(k, speeds);
     k.art_bonus = std::move(items.arts);
     k.set_art_bonus = sets.arts;
     k.all_arts = {sets.all_arts, items.spells, items.weapon_arts};

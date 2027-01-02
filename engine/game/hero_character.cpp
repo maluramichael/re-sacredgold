@@ -120,14 +120,17 @@ rules::HeroInput hero_input_with_hands(const rules::CharacterSheet& sheet, const
     return in;
 }
 
-// The speed boost scales attack speed and pace; the frenzy is added to the attack speed after the rest, the sum held
-// at 220 (0x584FFC).
-static void apply_speed_boost(rules::CombatBlock& block, const HeroBoost& boost) {
-    if (boost.speed != 0) {
-        block.attack_speed = std::clamp(int(float(block.attack_speed) * (1.0f + boost.speed)), 100, 220);
-        block.pace = int(float(block.pace) * (1.0f + boost.speed));
+// Running arts raise the factors of the damage and of the spells.
+static void raise_damage(rules::CombatBlock& block, const HeroBoost& boost) {
+    for (int k = 0; k < 4; ++k) {
+        if (boost.damage[k] == 0 || block.damage_factor[k] <= 0) continue;
+        const float factor = block.damage_factor[k];
+        const float raised = (factor + boost.damage[k]) / factor;
+        block.damage_min[k] *= raised;
+        block.damage_max[k] *= raised;
+        block.damage_factor[k] += boost.damage[k];
+        block.spell_factor[k] += boost.damage[k];
     }
-    if (boost.attack_speed_add != 0) block.attack_speed = (std::min)(220, block.attack_speed + boost.attack_speed_add);
 }
 
 void HeroCharacter::recompute() {
@@ -145,6 +148,8 @@ void HeroCharacter::recompute() {
     const rules::Balance b(gd_.balance);
     rules::HeroInput in = hero_input_with_hands(sheet_, inv_);
     in.sets = count_sets();
+    in.burden = rules::gear_burden(gd_, in.equipped);
+    in.speed_factor = 1.0f + boost_.speed;
     // Die Nachtform der Vampirin rechnet mit den Grundwerten des Creature.pak-Satzes 7 (0x557977..0x5579E2); der Bogen
     // selbst (und damit der Spielstand) behält die der Tagesform.
     const CreatureRecord* record = class_record_;
@@ -162,15 +167,7 @@ void HeroCharacter::recompute() {
     if (block_.attack_factor > 0) block_.attack *= (block_.attack_factor + boost_.attack) / block_.attack_factor;
     if (block_.defense_factor > 0) block_.defense *= (block_.defense_factor + boost_.defense) / block_.defense_factor;
     for (int i = 0; i < 4; ++i) block_.resistance[i] += boost_.resist[i];
-    for (int k = 0; k < 4; ++k) {
-        if (boost_.damage[k] == 0 || block_.damage_factor[k] <= 0) continue;
-        const float factor = block_.damage_factor[k];
-        const float raised = (factor + boost_.damage[k]) / factor;
-        block_.damage_min[k] *= raised;
-        block_.damage_max[k] *= raised;
-        block_.damage_factor[k] += boost_.damage[k];
-        block_.spell_factor[k] += boost_.damage[k];
-    }
+    raise_damage(block_, boost_);
     if (boost_.fire_flat != 0) {
         block_.damage_min[rules::kFire] += boost_.fire_flat;
         block_.damage_max[rules::kFire] += boost_.fire_flat;
@@ -185,7 +182,9 @@ void HeroCharacter::recompute() {
         block_.damage_min[to] += least;
         block_.damage_max[to] += most;
     }
-    apply_speed_boost(block_, boost_);
+    // The frenzy comes after everything else (0x584FFC).
+    if (boost_.attack_speed_add != 0)
+        block_.attack_speed = (std::min)(rules::kTopSpeed, block_.attack_speed + boost_.attack_speed_add);
     seen_revision_ = inv_.revision();
 }
 

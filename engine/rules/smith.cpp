@@ -42,23 +42,8 @@ int socket_count(const ItemValues& v) {
 }
 
 bool smith_takes(int category, const ItemValues& v) {
-    switch (category) {
-        case cat::Weapon:
-        case cat::Armour:
-        case cat::Shield:
-        case cat::Helmet:
-        case cat::Boots:
-        case cat::Belt:
-        case cat::Shoulder:
-        case cat::Arms:
-        case cat::Greaves:
-        case cat::Gloves:
-        case cat::Wings:
-        case cat::Cannon:
-            return socket_count(v) > 0;
-        default:
-            return false;
-    }
+    const bool kind = category == cat::Weapon || category == cat::Cannon || is_armour(category);
+    return kind && socket_count(v) > 0;
 }
 
 bool socketable(uint32_t type, int category) {

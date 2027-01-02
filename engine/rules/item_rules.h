@@ -30,6 +30,9 @@ constexpr int Creature = 3, Weapon = 5, Armour = 6, Ring = 8, Potion = 9, Shield
               Upgrade = 26, Rune = 28, Cannon = 33;
 }
 
+// What is worn on the body, shields and wings too (0x427AA0, 0x427CD0).
+bool is_armour(int category);
+
 // Größe im Raster (0x428D60): Typ 4007 2 x 2; sonst Weapon.pak +0x1C/+0x1D, wenn beide > 0; sonst nach Kategorie.
 ItemFootprint item_footprint(uint32_t type, int category, const WeaponRecord* w);
 
