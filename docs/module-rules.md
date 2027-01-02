@@ -160,7 +160,7 @@ Read in the original (`Stats_Recompute`, `0x5796A0`). Code: `engine/rules/gear_b
 
 Only creatures hostile to the hero start at 170 and pace 160 on Platinum, 200 and 190 on Niobium ("Foes on Platinum and Niobium" above), followers and peaceful ones at the values of the table. The highest is 220.
 
-Order: start value, items (811 attack, 812 pace) and sets, running arts as a factor on all three (`0x57C37D`), the skill of the weapon on the attack, gear above the level, the night form of the Vampiress (15 off all three, `0x57CA2E`), limits.
+Order: start value, items (811 attack, 812 pace) and sets, running arts as a factor on all three (`0x57C37D`), weapon skill on attack and Armour on pace (`0x5681E1`), gear above the level, the night form of the Vampiress (15 off all three, `0x57CA2E`), limits.
 
 - **Weapons** (`0x57C6BB` to `0x57C7A0`): the highest own level `R` (`+0x19` of the item values, not the required level at `+0x14`) of the held weapons counts. Above hero level `v` plus skill `S` of what is held, `((S + v + 9) / (R + 9))²` of the attack speed is left. Example: staff 3809, level 8, at level 1: 140 to 48, held at 100.
 - **Armour** (`0x579FBF` to `0x57A153`): categories 6, 13, 17 to 19 and 21 to 25. The same share with the armour skill (11), but only `W` percent of the loss reach the pace: `1 - W / 100 · (1 - share)`. `W` is word 6 of the template in `wpmod.bin`; no template, 0 or 1000 and more: no loss. Of all pieces only the worst counts.

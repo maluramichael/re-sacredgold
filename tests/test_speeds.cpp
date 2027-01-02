@@ -89,7 +89,10 @@ SACRED_TEST_DATA(speeds_gear_above_the_level) {
     in.burden.armour = {{12, 50}};
     check(bare_hero(g, in).pace == 118, "half the weight: 130 to 118, " + shown(bare_hero(g, in)));
     in.skills = {{kSkillArmour, 2}};
-    check(bare_hero(g, in).pace == 130, "the armour skill makes up for it");
+    const int trained = bare_hero(g, in).pace;
+    in.burden.armour.clear();
+    check(trained == bare_hero(g, in).pace, "the armour skill cancels the weight penalty");
+    check(trained == 131, "Armour 2 also adds 1.35 to pace before truncation (0x5681E1)");
 }
 
 SACRED_TEST_DATA(speeds_burden_reads_the_own_level) {
