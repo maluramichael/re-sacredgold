@@ -74,6 +74,28 @@ uint32_t item_shown_price(const GameData& gd, const game::InventoryItem& it, int
     return rules::sell_price(b, base, trading_level, charisma, hero_level);
 }
 
+uint32_t item_full_worth(const GameData& gd, const game::InventoryItem& it) {
+    return rules::item_worth(rules::Balance(gd.balance), it.values, it.category);
+}
+
+// A hero who can trade also sees what the item is worth (0x5C57D8: "%s: %d (%d)").
+static std::string price_line(const GameData& gd, const game::InventoryItem& it, uint32_t price, int trading) {
+    std::string line = label(res_text(gd, 1055), std::to_string(price));
+    if (trading > 0) line += " (" + std::to_string(item_full_worth(gd, it)) + ")";
+    return line;
+}
+
+// "Needs <skill>: <level>" for an item with a skill requirement (0x5C66C8), red while it is missing.
+static void add_skill_requirement(const GameData& gd, const ItemValues& v, const rules::RequirementInput& who,
+                                  std::vector<TipLine>& out) {
+    if (v.skill == 0 || v.skill_level == 0) return;
+    int have = 0;
+    for (const auto& s : who.skills)
+        if (s.first == v.skill) have = s.second;
+    const std::string needed = res_text(gd, 1108) + " " + res_text(gd, uint32_t(9399 + v.skill));
+    out.push_back({label(needed, std::to_string(v.skill_level)), have >= v.skill_level ? kWhite : kRed});
+}
+
 std::vector<TipLine> item_tooltip(const GameData& gd, const game::InventoryItem& it, const game::HeroCharacter& hero,
                                   const uint32_t* price) {
     std::vector<TipLine> out;
@@ -86,11 +108,10 @@ std::vector<TipLine> item_tooltip(const GameData& gd, const game::InventoryItem&
     if (rules::check_requirements(v, who) == rules::RequirementResult::WrongClass ||
         (it.category == rules::cat::Weapon && !rules::class_may_wield(who.hero_class, it.weapon_kind, it.type)))
         out.push_back({gd.texts.text_by_name("UI_ITEM_CANTUSE"), kRed});
+    const int trading = game::shop_hero(hero, rules::Difficulty::Bronze).skill(rules::kSkillTrading);
     const uint32_t shown =
-        price ? *price
-              : item_shown_price(gd, it, blk.attributes[rules::kCharisma], hero.level(),
-                                 game::shop_hero(hero, rules::Difficulty::Bronze).skill(rules::kSkillTrading));
-    out.push_back({label(res_text(gd, 1055), std::to_string(shown)), kWhite});
+        price ? *price : item_shown_price(gd, it, blk.attributes[rules::kCharisma], hero.level(), trading);
+    out.push_back({price_line(gd, it, shown, trading), kWhite});
     // Schaden (1176) mit den Faktoren des Helden, Schutz (1177) als Summe der Widerstände.
     int lo = 0, hi = 0, prot = 0;
     for (int k = 0; k < 4; ++k) {
@@ -125,6 +146,7 @@ std::vector<TipLine> item_tooltip(const GameData& gd, const game::InventoryItem&
         if (r.need > 0)
             out.push_back(
                 {label(gd.texts.text_by_name(r.key), std::to_string(r.need)), r.have >= r.need ? kWhite : kRed});
+    add_skill_requirement(gd, v, who, out);
     if (prot > 0) {
         std::string s = res_text(gd, 1195) + ":";
         for (int k = 0; k < 4; ++k)

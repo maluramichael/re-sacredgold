@@ -100,7 +100,8 @@ rules::RequirementInput HeroCharacter::requirements() const {
     in.hero_class = sheet_.hero_class;
     in.level = sheet_.level;
     in.attributes = block_.attributes;
-    for (const rules::SkillSlot& s : sheet_.skills) in.skills.push_back({s.id, s.level});
+    // Learned plus worn, like every check of the original (0x582450).
+    for (const rules::SkillSlot& s : block_.skills) in.skills.push_back({s.id, s.level});
     return in;
 }
 

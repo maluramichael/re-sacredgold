@@ -133,7 +133,7 @@ public:
     const rules::CharacterSheet& sheet() const { return sheet_; }
     const rules::CombatBlock& block() const { return block_; }
     const CreatureRecord& class_record() const { return *class_record_; }
-    // Eingabe für rules::check_requirements: Klasse, Stufe, Attribute mit Items, Fertigkeiten.
+    // Eingabe für rules::check_requirements: Klasse, Stufe, Attribute und Fertigkeiten mit Items.
     rules::RequirementInput requirements() const;
 
     // Rechnet Bogen und Kampfwerte neu, wenn sich das Inventar geändert hat; true, wenn neu gerechnet wurde.

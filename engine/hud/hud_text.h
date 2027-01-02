@@ -38,6 +38,8 @@ uint32_t item_name_color(const game::InventoryItem& it, bool set_piece = false);
 void add_bonus_lines(const GameData& gd, const ItemValues& v, std::vector<TipLine>& out);
 void add_set_lines(const GameData& gd, uint32_t type, const game::HeroCharacter& hero, std::vector<TipLine>& out);
 // Verkaufspreis, wie die Zeile "Preis" ihn zeigt (0x43C350, rules::sell_price).
+// The item's own worth without what sits in its sockets (record +8, 0x5D3AB0).
+uint32_t item_full_worth(const GameData& gd, const game::InventoryItem& it);
 uint32_t item_shown_price(const GameData& gd, const game::InventoryItem& it, int charisma, int hero_level,
                           int trading_level = 0);
 // Zeilen des Tooltips (Reihenfolge nach inventory.md §9, vereinfacht): Name, falsche Klasse, Preis, Schaden bzw.

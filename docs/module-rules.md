@@ -165,6 +165,8 @@ Nicht umgesetzt: der "multiplayer bonus" in der Reihenfolge der Quelle (dort gen
 | Heiltrank | HealingPotion (120, 200, 300)/PotionDiv, höchstens 100 % des Höchstlebens, nur unter Max | OS `0x5CA9E0`; belegt: 40 von 119 → 119 |
 | Inventar | Rucksack 20 x 8, Lager 20 x 10; Suche spaltenweise von links, jede Spalte von oben (Modus 0, Aufheben) | OS `0x5DABA0`; belegt: die Vorlagen liegen genau so (Tränke 0, 20, 40, Fackel 60) |
 
+**Skill levels of the hero** (`0x582450`, 2027-01-02): every check of the original takes the learned level (`+0x2C` of the skill block at hero `+0x3A8`) plus the bonus of items and sets (`+0x34`), at most 255, and only for a skill the hero holds. Callers read in the program: the requirement check `0x54ACA8`, the two price paths `0x5DEEF5` and `0x5BEE2A`, the tooltip `0x5C57D8` and `0x5C66C8`. In the engine `HeroCharacter::requirements()` carries this sum to requirements, loot, merchant goods and prices. The tooltip shows "text 1108, skill name: level" for an item that needs a skill, red while it is missing (`0x5C66C8`), and a hero who can trade sees the item's own worth in brackets behind the price (`0x5C57D8`, format `%s: %d (%d)`; assumption: without what sits in the sockets, and in every window).
+
 ### Potions
 
 Read in the original: use `0x5CAA60`, events 6 to 8 in `0x52E590`, effects in `0x582D50`. Code: `engine/rules/potions.*`, the hero's state in `engine/game/hero_potions.*`, drinking in `engine/hud/hud_potions.cpp`.

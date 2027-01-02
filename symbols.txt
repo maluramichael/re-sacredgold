@@ -373,3 +373,4 @@ Item_BonusKind 0x5D2D70 f
 Item_RollQuality 0x5D2E40 f
 Item_RollMagicBonus 0x5D4CE0 f
 Chest_MakeItem 0x5D57C0 f
+Hero_SkillLevel 0x582450 f
