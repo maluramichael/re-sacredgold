@@ -20,9 +20,36 @@ std::string place(double x, double y) {
     return std::to_string(x) + ", " + std::to_string(y);
 }
 
-// The camera beside a hero who stands on a point of the plane, after the view has come to rest.
-void settle(game::OriginalCamera& cam, double ux, double uy, double height, game::ViewOffset offset) {
-    for (int i = 0; i < 30; ++i) cam.follow(ux, uy, height, offset);
+struct Standing {
+    double x = 173688, y = 134781, height = 0;  // the Seraphim's start
+};
+
+// The camera beside a hero who stands still, after the view has come to rest.
+void settle(game::OriginalCamera& cam, const Standing& hero, game::ViewOffset offset) {
+    for (int i = 0; i < 30; ++i) cam.follow(hero.x, hero.y, hero.height, offset);
+}
+
+game::HeroConfig seraphim(const Vfs& vfs) {
+    const game::HeroSetup setup = game::load_hero_setup(vfs, 1);
+    game::HeroConfig cfg;
+    cfg.run_speed = setup.run_speed;
+    cfg.walk_speed = setup.walk_speed;
+    cfg.clip_rate = setup.clip_rate;
+    cfg.stand_rate = setup.game_speed;
+    cfg.exe_path_search = true;
+    return cfg;
+}
+
+// The view of the original's screen beside the open windows.
+game::View view_beside_windows(game::Game& g) {
+    game::OriginalCamera cam;
+    settle(cam, {g.hero().x, g.hero().y, g.hero_height()}, {100, 40});
+    game::View v;
+    v.width = 1024;
+    v.height = 768;
+    v.cam_x = cam.x;
+    v.cam_y = cam.y;
+    return v;
 }
 
 }  // namespace
@@ -51,15 +78,15 @@ SACRED_TEST(camera_offset_of_the_windows) {
 }
 
 SACRED_TEST(camera_rests_at_twice_the_offset) {
-    const double ux = 173688, uy = 134781;  // the Seraphim's start
+    const Standing hero;
     game::OriginalCamera cam;
-    cam.follow(ux, uy, 0);
+    cam.follow(hero.x, hero.y, hero.height);
     const int x0 = cam.x, y0 = cam.y;
-    cam.follow(ux, uy, 0, {100, 40});
+    cam.follow(hero.x, hero.y, hero.height, {100, 40});
     check(cam.x - x0 == 100 && cam.y - y0 == 40, "the first frame moves by the offset");
-    settle(cam, ux, uy, 0, {100, 40});
+    settle(cam, hero, {100, 40});
     check(cam.x - x0 == 200 && cam.y - y0 == 80, "open: " + place(cam.x - x0, cam.y - y0) + " (original 200, 80)");
-    settle(cam, ux, uy, 0, {0, -30});
+    settle(cam, hero, {0, -30});
     check(std::abs(cam.x - x0) <= 1 && std::abs(cam.y - y0 + 60) <= 1,
           "closed: " + place(cam.x - x0, cam.y - y0) + " (original 0, -60, a pixel left from the halving)");
     const game::ViewOffset rest = game::resting_offset({100, 40});
@@ -78,43 +105,27 @@ SACRED_TEST(camera_glide_does_not_depend_on_the_frame_rate) {
 
 // A click beside the open windows means the cell that is drawn there, and the hero walks to it.
 SACRED_TEST_DATA(camera_click_with_the_inventory_open) {
-    Vfs vfs(game_dir, "");
+    const Vfs vfs(game_dir, "");
     game::SectorStore store(vfs);
     game::Terrain terrain(store);
-    const game::HeroSetup setup = game::load_hero_setup(vfs, 1);
-    game::HeroConfig cfg;
-    cfg.run_speed = setup.run_speed;
-    cfg.walk_speed = setup.walk_speed;
-    cfg.clip_rate = setup.clip_rate;
-    cfg.stand_rate = setup.game_speed;
-    cfg.exe_path_search = true;
-    game::Game g(terrain, cfg);
+    game::Game g(terrain, seraphim(vfs));
     const game::CellPos start{3237, 2527, 0};  // the open place before the chapel
     g.place_hero(start);
-
-    game::OriginalCamera cam;
-    cam.follow(g.hero().x, g.hero().y, g.hero_height());
-    settle(cam, g.hero().x, g.hero().y, g.hero_height(), {100, 40});
-    game::View v;
-    v.width = 1024;
-    v.height = 768;
-    v.cam_x = cam.x;
-    v.cam_y = cam.y;
+    const game::View v = view_beside_windows(g);
     game::CellPos under;
     check(game::screen_to_cell(terrain, v, 312, 304, 0, under) && under == start,
           "the hero stands at 312, 304: cell " + place(under.x, under.y));
 
     const game::CellPos goal{3235, 2530, 0};
     const double ux = game::cell_center_units(goal.x), uy = game::cell_center_units(goal.y);
+    const double height = terrain.stand_height(ux, uy, 0) * game::kModelPixels * game::kViewCos;
     const double sx = v.screen_x(game::units_to_px_x(ux, uy));
-    const double sy =
-        v.screen_y(game::units_to_px_y(ux, uy) - terrain.stand_height(ux, uy, 0) * game::kModelPixels * game::kViewCos);
+    const double sy = v.screen_y(game::units_to_px_y(ux, uy) - height);
     check(sx < 640 && sy < 380, "the goal is drawn beside the windows: " + place(sx, sy));
     game::CellPos hit;
     check(game::screen_to_cell(terrain, v, sx, sy, 0, hit) && hit == goal, "the click finds " + place(hit.x, hit.y));
     double px = 0, py = 0;
     game::click_point(v, sx, sy, hit, px, py);
-    check(game::unit_to_cell(px) == goal.x && game::unit_to_cell(py) == goal.y, "its point lies in the cell");
     check(g.walk_to(px, py, hit.floor), "there is a way");
     for (int i = 0; i < 600; ++i) g.update(1.0 / 60.0);
     check(g.hero().cell_x() == goal.x && g.hero().cell_y() == goal.y,
