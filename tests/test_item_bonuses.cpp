@@ -172,7 +172,7 @@ SACRED_TEST_DATA(combat_item_bonus_clock) {
         if (c.effect != 851) continue;
         const int clock = f.s->day_minute();
         const std::vector<uint8_t> save = game::save_session(*f.s);
-        ArtFixture other(game_dir, rules::kSeraphim);
+        const ArtFixture other(game_dir, rules::kSeraphim);
         check(game::load_session_state(*other.s, ByteView(save.data(), save.size()), nullptr), "the save loads");
         check(other.s->day_minute() == clock, "the save keeps the time of day");
     }
