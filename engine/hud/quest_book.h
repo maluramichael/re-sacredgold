@@ -1,8 +1,9 @@
 #pragma once
 // Fenster des Questbuchs mit den Bildern des Originals (docs/module-hud.md "Questbuch"): Reiter der Quests mit den
 // Kapiteln als Lesezeichen, links die Einträge, rechts Titel und Logbuchzeilen; Reiter des Helden nur mit dem
-// Kapitel der Hauptquest-Gegenstände, Reiter der gelesenen Bücher. Sofortmodus wie hud::MerchantWindow: before_hud() wertet die Eingabe aus und
-// legt die Seiten an (ohne Renderer), draw() zeichnet sie. Lage in virtuellen Pixeln, mittig.
+// Kapitel der Hauptquest-Gegenstände; Reiter der gelesenen Bücher. Sofortmodus wie hud::MerchantWindow: before_hud()
+// wertet die Eingabe aus und legt die Seiten an (ohne Renderer), draw() zeichnet sie. Lage in virtuellen Pixeln,
+// mittig.
 #include <cstdint>
 #include <string>
 #include <vector>
