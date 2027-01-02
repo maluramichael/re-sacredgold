@@ -49,7 +49,7 @@ PotionKind potion_kind(uint32_t type) {
 
 int potion_seconds(const Balance& b, PotionKind kind, Difficulty d) {
     if (kind.effect != PotionEffect::AgainstUndead && kind.effect != PotionEffect::Mentor) return 0;
-    const uint32_t first = kind.effect == PotionEffect::Mentor ? bal::MentorSeconds : bal::AgainstUndeadSeconds;
+    const uint32_t first = kind.effect == PotionEffect::Mentor ? bal::kMentorSeconds : bal::kAgainstUndeadSeconds;
     return int(b.f(first + uint32_t(kind.size) * bal::kPotionSecondsRow, int(d)));
 }
 

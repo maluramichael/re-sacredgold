@@ -28,7 +28,7 @@ namespace {
 const GameData& game_data(const std::string& game_dir) {
     static std::unique_ptr<GameData> g;
     if (!g) {
-        Vfs vfs(game_dir, "");
+        const Vfs vfs(game_dir, "");
         g = std::make_unique<GameData>(GameData::load(vfs));
     }
     return *g;
@@ -45,13 +45,17 @@ struct Belt {
         const std::vector<rules::GridItem> all = hero.inventory().backpack().items();
         for (const rules::GridItem& i : all) hero.inventory().remove(i.object_id);
     }
-    hud::HudFrame click(const std::string& target, bool right = false) {
+    void click(const std::string& target) { press(target, &hud::HudInput::left_pressed); }
+    void right_click(const std::string& target) { press(target, &hud::HudInput::right_pressed); }
+    size_t count() const { return hero.inventory().backpack().items().size(); }
+
+private:
+    void press(const std::string& target, bool hud::HudInput::* button) {
         hud::HudInput in;
         hud::Hud::target(target, scale, hero.hero_class(), hero.level(), in.mouse_x, in.mouse_y);
-        (right ? in.right_pressed : in.left_pressed) = true;
-        return h.frame(ui, in, hero, 720);
+        in.*button = true;
+        h.frame(ui, in, hero, 720);
     }
-    size_t count() const { return hero.inventory().backpack().items().size(); }
 };
 
 constexpr double kDt = 1.0 / 60.0;
@@ -182,21 +186,21 @@ SACRED_TEST_DATA(potions_healing_choice) {
 
 SACRED_TEST_DATA(potions_right_click) {
     Belt b(game_data(game_dir));
-    b.h.set_inventory_open(true, &b.hero);
+    b.h.set_inventory_open(/*on=*/true, &b.hero);
     b.hero.give_item(5138);
-    b.click("cell:0:0", true);
+    b.right_click("cell:0:0");
     check(b.count() == 0 && b.hero.potions().mentor == 90, "a right click in the backpack drinks it");
     b.hero.set_health(b.hero.max_health());
     b.hero.give_item(5171);
-    b.click("cell:0:0", true);
+    b.right_click("cell:0:0");
     check(b.count() == 1, "a healing potion at full health stays");
     b.hero.set_health(1);
-    b.click("cell:0:0", true);
+    b.right_click("cell:0:0");
     check(b.count() == 0 && b.hero.health() > 1, "and heals when hurt");
 }
 
 SACRED_TEST_DATA(potions_against_undead) {
-    Field f(game_dir);
+    const Field f(game_dir);
     int final_deaths = 0;
     for (int i = 0; i < 8; ++i) final_deaths += f.kill_skeleton() > 0 ? 1 : 0;
     check(final_deaths < 8, "without it some stand up again: " + std::to_string(8 - final_deaths));
@@ -211,7 +215,7 @@ SACRED_TEST_DATA(potions_against_undead) {
 
 SACRED_TEST_DATA(potions_mentor_experience) {
     const auto paid = [&](bool mentor) {
-        Field f(game_dir);
+        const Field f(game_dir);
         f.hero().potions().against_undead = 90;
         if (mentor) game::drink_potion(f.hero(), 5138);
         return double(f.kill_skeleton());
@@ -222,7 +226,7 @@ SACRED_TEST_DATA(potions_mentor_experience) {
 }
 
 SACRED_TEST_DATA(potions_time_and_save) {
-    Field f(game_dir);
+    const Field f(game_dir);
     game::HeroPotions& p = f.hero().potions();
     game::drink_potion(f.hero(), 5137);
     game::drink_potion(f.hero(), 5138);
@@ -238,7 +242,7 @@ SACRED_TEST_DATA(potions_time_and_save) {
     check(lost >= 15 && lost <= 27, "8 a second hurt: " + std::to_string(lost) + " in 3 s");
 
     const std::vector<uint8_t> buf = game::save_session(*f.s);
-    Field g(game_dir);
+    const Field g(game_dir);
     std::string error;
     check(game::load_session_state(*g.s, ByteView(buf.data(), buf.size()), &error), "loads " + error);
     const game::HeroPotions& q = g.hero().potions();
