@@ -12,7 +12,7 @@ set -eu
 cd "$(dirname "$0")/.."
 root=$(pwd)
 build="$root/.local/build-mac"
-bin="$root/.local/bin-mac"
+bin="$PWD/.local/bin-mac"  # absolute: cmake would put a relative one below each target
 cmake -S "$root" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$bin" \
   ${ANVIL_DIR:+"-DFETCHCONTENT_SOURCE_DIR_ANVIL=$ANVIL_DIR"}
 cmake --build "$build" --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-$(sysctl -n hw.ncpu)}"
