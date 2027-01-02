@@ -153,7 +153,9 @@ SACRED_TEST(timeline_sound_levels) {
           "active samples follow their own slider");
     check(s.sound.loop_sound(rain, 205, 0.4f) == rain && close_to(s.out.volume("#205"), 0.1),
           "loop changes keep the effects gain");
-    s.sound.request(track("MeetValor", true));
+    game::MusicRequest jingle = track("MeetValor");
+    jingle.jingle = true;
+    s.sound.request(jingle);
     s.sound.set_levels({0.4f, 0.5f, 1});
     check(close_to(s.out.volume("#205"), 0.2) && close_to(s.out.volume("#8"), 0.6) &&
               close_to(s.out.volume("MeetValor"), 0.4) && close_to(s.out.volume("MENU_ADDON"), 0.4),
