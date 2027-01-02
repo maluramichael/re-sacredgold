@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -16,6 +17,7 @@
 #include "gamedata/gamedata.h"
 #include "interact/interact_save.h"
 #include "interact/interaction.h"
+#include "rules/runes.h"
 #include "script/interpreter.h"
 
 using namespace sacred;
@@ -266,4 +268,37 @@ SACRED_TEST_DATA(script_items) {
                                                : w.in->bag().gold() - int64_t(sink_gold);
     check(paid == int64_t(25 * 1 + 100) * (level / 2 + 1), "Gewinn: Gold nach Stufe");
     check(w.in->ground_items().size() == lying + 1, "Gewinn: ein Gegenstand");
+}
+
+// Gewinn kind 64 gives a rune from the list of the hero's class (0x45F410).
+SACRED_TEST_DATA(script_items_reward_runes) {
+    const Vfs vfs(game_dir, "");
+    for (const int hero_class : {1, 2, 3, 4, 5, 6, 8, 9}) {
+        game::SessionConfig cfg;
+        cfg.hero.hero_class = hero_class;
+        cfg.hero.name = "Runes";
+        cfg.seed = 9350;
+        cfg.sync_sectors = true;
+        game::GameSession s(vfs, cfg);
+        interact::Interaction in(s);
+        s.load_all();
+        const size_t lying = in.ground_items().size();
+        Rec reward(125);
+        reward.num(0x0B, 64).num(0x0B, 1).num(0x0B, 0);
+        reward.b[2] = uint8_t(reward.b.size());
+        for (int i = 0; i < 100; ++i)
+            s.interpreter().run_stream(ByteView(reward.b.data(), reward.b.size()), script::CallContext());
+        // The original's lists hold five runes of another class.
+        const std::set<uint32_t> known = {5377, 5397, 5403, 5409, 5417};
+        std::string foreign;
+        int runes = 0;
+        for (size_t i = lying; i < in.ground_items().size(); ++i, ++runes) {
+            const uint32_t type = in.ground_items()[i].item.type;
+            const int art = s.data().items[type].rune();
+            if (!art || (!rules::art_kind_for(art, hero_class) && !known.count(type)))
+                foreign += " " + std::to_string(type);
+        }
+        check(runes == 100 && foreign.empty(),
+              "class " + std::to_string(hero_class) + ": " + std::to_string(runes) + " runes, foreign:" + foreign);
+    }
 }

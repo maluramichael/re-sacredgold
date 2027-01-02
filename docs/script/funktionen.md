@@ -104,11 +104,15 @@ Karte 3705. "Exe" heißt selbst an der GOG-Exe 2.28 gelesen (capstone), [OS] hei
 - Tötungen zählen, gleich wer tötet, nach der Beute und vor der Todesfunktion (`0x534795`), nicht beim Tod ohne Töter (`SetHP` 0) und nicht beim ersten Tod eines Untoten, der wieder aufsteht (`0x534775` bis `0x534786`, [module-combat.md](../module-combat.md) "The undead that rise again"). All other undead (class 5) count at once. None of the 20 script trees names a type of class 5 in `SetOnKill` (SAC-9339).
 - Jeder Schritt zeigt `<Typname>:<erreicht> <COUNT_MIDDLE> <verlangt>`, der letzte den Text 17631 (Töten) oder 17643 (Aufheben) und führt die Funktion aus. Ein gezählter Gegenstand geht unter die Questgegenstände statt in den Rucksack.
 - Je Aufruf der Beute ersetzt der Gegenstand aus `SetDrop` die gewürfelte.
-- `Gewinn` (125, `0x4AC940`): bis zu drei Zahlen (`0B`, `9F`) Art, Wert, Stufe 0 bis 5, nicht in der Funktion einer erledigten Quest. Art 1 Gold `(G[s] * v + 100) * (H / 2 + 1)`, Art 2 Erfahrung `(m + 2) * (E[s] * v + 100) / 2` mal Schwierigkeit (1, 2, 10, 20, 30), Arten 4, 8, 16, 32 je eine Kategorienliste (höchstens ein Gegenstand), 64 oder kein Typ eine Rune; der Gegenstand liegt 40 Einheiten vor dem Helden.
+- `Gewinn` (125, `0x4AC940`): bis zu drei Zahlen (`0B`, `9F`) Art, Wert, Stufe 0 bis 5, nicht in der Funktion einer erledigten Quest. Art 1 Gold `(G[s] * v + 100) * (H / 2 + 1)`, Art 2 Erfahrung `(m + 2) * (E[s] * v + 100) / 2` mal Schwierigkeit (1, 2, 10, 20, 30), Arten 4, 8, 16, 32 je eine Kategorienliste (höchstens ein Gegenstand), 64 oder kein Typ eine Rune aus der Liste der Heldenklasse (`0x45F410`, `rules/reward_runes.cpp`; see "Reward runes" below); der Gegenstand liegt 40 Einheiten vor dem Helden.
 - `SetCV` (103, `0x48DF30`): Kreatur nach Namen, Grundwert 0 bis 5, Wert auf 0 bis 100; Kampfwerte neu, das Leben behält seinen Anteil.
 - `MouseEvent` (94, `0x4A6950`): `04` Zelle, `1D`/`1E` Text, `41` Funktion, `0C`/`0D` Rechteck, `10`/`0F` Art, `66` einmal. Je Zelle und Ebene bleibt der erste Eintrag. Mit Rechteck wird nur das Rechteck getroffen, sonst die Zelle auf der Ebene des Helden. Der Held geht hin (näher als zwei Zellen sofort), dann läuft die Funktion.
 - `MachVersteck` (140): Text, Pool, Funktion, Zählervariable; so viele Plätze zufällig aus dem Pool, je eine einmalige Klickfläche.
 - `SetMapIcon` (97, `0x4A81F0`): mit Text und vier Zahlen ein Ortsname (Zelle, Krümmung, Winkel), sonst ein Ort der Lupe (Zelle, Art).
+
+### Reward runes
+
+`0x45F410` switches over the hero type and draws one entry from a fixed list (16, 12, 21, 17, 16, 16, 16, 13 runes for Seraphim, Gladiator, Battle Mage, Dark Elf, Wood Elf, Vampiress, Dwarf, Daemon). A draw is repeated, at most five times, when the type names no art (`Items.pak +0x6A` is 0) or its weapon record has flag `0x40` (`values +0x04`); in the lists that is 5383, 5564, 5622, 5635, 5769 and 5776. Five entries cannot be read by their class, in the original too: 5409 (Seraphim), 5377 and 5397 (Battle Mage), 5417 (Dark Elf) and 5403 (Wood Elf) name a spell of another class. The other caller of `0x45F410`, `0x45FC60`, is not built.
 
 ### Umsetzung
 
@@ -119,7 +123,7 @@ Karte 3705. "Exe" heißt selbst an der GOG-Exe 2.28 gelesen (capstone), [OS] hei
 ### Vermutet (eigene Festlegung)
 
 - Funktion eines vollen Zählers ohne Kreatur als Zusammenhang.
-- `Gewinn`: Typwahl mit Qualität 15, Gegenstand ohne den Qualitätswurf der Exe, Rune aus der Liste der Beute statt der Klassenliste (`0x45F410`), Sektorstufen aus `SpawnValues`, Stufe des Gegenstands höchstens die niedrigste des Sektors ohne die Zuschläge der Schwierigkeit.
+- `Gewinn`: Typwahl mit Qualität 15, Gegenstand ohne den Qualitätswurf der Exe, Sektorstufen aus `SpawnValues`, Stufe des Gegenstands höchstens die niedrigste des Sektors ohne die Zuschläge der Schwierigkeit.
 - Klickfläche: statt des geraden Wegs zum Punkt genügen 300 Einheiten; Zufall der Verstecke aus dem Startwert der Sitzung.
 
 ### Offen

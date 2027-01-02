@@ -10,6 +10,7 @@
 #include "gamedata/gamedata.h"
 #include "interact/ground_pose.h"
 #include "interact/interaction.h"
+#include "rules/reward_runes.h"
 #include "script/interpreter.h"
 
 namespace sacred::interact {
@@ -353,11 +354,8 @@ bool Interaction::reward(int flags, int value, int step) {
             rules::choose_item_type(loot(), rnd, category, value + rnd.roll(0, 3), 15, s_.character().hero_class());
         if (t) type = t;
     }
-    // 0x40 oder kein Typ: eine Rune (Klassenliste 0x45F410 nicht gelesen, hier die der Beute).
-    if ((flags & 0x40) || !type) {
-        const std::vector<uint32_t>& runes = rules::rune_types();
-        type = runes[size_t(rnd.below(int(runes.size())))];
-    }
+    // Kind 64, or no type found: a rune from the list of the hero's class (0x45F410).
+    if ((flags & 0x40) || !type) type = rules::reward_rune(s_.data(), rnd, s_.character().hero_class());
     // Stufe: zwischen Heldenstufe und 1,05 mal, höchstens die niedrigste Stufe des Sektors (sonst 1).
     const int made = std::min(rnd.roll(level, std::max(level, level * 105 / 100)), std::max(1, lowest));
     const LootItem item = make_loot_item(loot(), rnd, type, made, rules::Difficulty(difficulty),
