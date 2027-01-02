@@ -145,7 +145,22 @@ void read_art_slots(ByteView v, size_t at, HeroContainer& c) {
     c.art_selected = v.read<uint16_t>(at + kSelected);
 }
 
+constexpr size_t kContainerLists = 4436;  // u32 count and {type, name key} each, then u32 count and u32 scrolls
+constexpr size_t kQuestItemBytes = 8;
+
+// Entries of the list whose count stands at `at`.
+size_t list_length(ByteView v, size_t at, size_t entry) {
+    const size_t n = v.read<uint32_t>(at);
+    if (n > (v.size - at - 4) / entry) throw std::runtime_error("AMH: container with a list beyond its end");
+    return n;
+}
+
 }  // namespace
+
+size_t hero_container_size(ByteView v) {
+    const size_t scrolls = kContainerLists + 4 + kQuestItemBytes * list_length(v, kContainerLists, kQuestItemBytes);
+    return scrolls + 4 + 4 * list_length(v, scrolls, 4);
+}
 
 HeroContainer parse_hero_container(ByteView v) {
     HeroContainer c;
@@ -170,6 +185,12 @@ HeroContainer parse_hero_container(ByteView v) {
         for (int half = 0; half < 10; ++half)
             if (const uint32_t ref = v.read<uint32_t>(sets + 12 * size_t(half))) c.weapon_sets.push_back(ref);
     read_art_slots(v, sets + 10 * 12, c);
+    if (v.size < kContainerLists + 4) return c;
+    const size_t items = list_length(v, kContainerLists, kQuestItemBytes);
+    for (size_t i = 0; i < items; ++i) {
+        const size_t at = kContainerLists + 4 + kQuestItemBytes * i;
+        c.quest_items.push_back({v.read<uint32_t>(at), v.read<uint32_t>(at + 4)});
+    }
     return c;
 }
 

@@ -914,6 +914,10 @@ LootItem Interaction::plain_item(int32_t type) {
     return item;
 }
 
+void Interaction::restore_held(const std::string& name) {
+    held_.insert(lower(name));
+}
+
 void Interaction::restore_picked(uint32_t object_id) {
     const auto it = ground_index_.find(object_id);
     if (it == ground_index_.end()) return;

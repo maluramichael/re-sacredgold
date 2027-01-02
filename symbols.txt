@@ -106,8 +106,10 @@ Chest3D_Draw 0x5C97B0 f
 Item_GoldPileWorth 0x5D3BDF l
 Item_Make 0x5D5080 f
 InventoryEntry_AddMainQuestItem 0x5D8280 f
+InventoryEntry_HasMainQuestItem 0x5D8490 f
 Inventory_PlaceItem 0x5D9F00 f
 Inventory_FindPlace 0x5DABA0 f
+InventoryEntry_Serialize 0x5DDA30 f
 Inventory_SaveContainers 0x5DEFA0 f
 Object_ById 0x5FE000 f
 Save_WriteObjects 0x602300 f

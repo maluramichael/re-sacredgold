@@ -9,6 +9,7 @@
 #include "game/session.h"
 #include "gamedata/gamedata.h"
 #include "interact/interaction.h"
+#include "interact/original_quest_items.h"
 #include "script/interpreter.h"
 #include "script/netscript.h"
 #include "script/opcodes.h"
@@ -173,6 +174,7 @@ void apply_original_world(game::GameSession& s, Interaction& in, const OriginalS
                           std::vector<std::string>& notes) {
     if (!s.loaded()) return;
     apply_book(s, in, save.quests, notes);
+    apply_quest_items(s, in, save, notes);
     const OriginalWorld& w = save.world;
     if (!w.valid) return;
     size_t emptied = 0;

@@ -66,6 +66,7 @@ public:
     // Je Typ nur der erste Eintrag (0x5D8402).
     void add_item(int32_t type, const std::string& key);
     const std::vector<QuestItem>& items() const { return items_; }
+    void restore_items(const std::vector<QuestItem>& items) { items_ = items; }  // list of an original save
     // Spielstand des Originals: genau diese Quests sind angenommen, in dieser Reihenfolge, mit Zustand, Titel, Zeilen
     // und Ziel (order wird neu vergeben). Nur eingerichtete Quests der Sitzung bleiben daneben stehen.
     void restore_accepted(const std::vector<QuestRecord>& accepted);

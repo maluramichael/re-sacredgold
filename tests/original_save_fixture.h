@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/bytes.h"
@@ -142,7 +143,10 @@ inline Bytes hero_record() {
     return r;
 }
 
-inline Bytes containers_part() {
+using QuestItems = std::vector<std::pair<uint32_t, uint32_t>>;  // type and name key
+
+// With quest items the hero's container 1 is longer and moves the ones behind it (0x5DDA30).
+inline Bytes containers_part(const QuestItems& quest_items = {}) {
     Bytes v;
     add32(v, 32);
     for (uint32_t k = 0; k < 32; ++k) {
@@ -156,6 +160,10 @@ inline Bytes containers_part() {
             set32(c, cell, 19);
             c[cell + 5] = c[cell + 6] = 1;
             set32(c, cell + 8, 5171);
+            set32(c, 4436, uint32_t(quest_items.size()));
+            c.resize(4440);
+            for (const auto& [type, key] : quest_items) add32(c, type), add32(c, key);
+            add32(c, 0);  // no scrolls
         }
         append(v, c);
     }
@@ -284,7 +292,7 @@ inline Bytes hero_check_part() {
     return v;
 }
 
-inline Bytes synthetic_save() {
+inline Bytes synthetic_save(const QuestItems& quest_items = {}) {
     Bytes name(64, 0);
     std::memcpy(name.data(), "Pr\xfc\x66ung", 7);  // Windows-1252
     Bytes engine(14, 0);
@@ -318,7 +326,7 @@ inline Bytes synthetic_save() {
     return container({{0x83, name, 64},
                       {0x80, engine, 64},
                       {0x81, sectors_part(), 0},
-                      {0x8D, containers_part(), 0},
+                      {0x8D, containers_part(quest_items), 0},
                       {0x98, cursor, 32},
                       {0xA0, packed(objects), uint32_t(objects.size())},
                       {0xA1, packed(quests), uint32_t(quests.size())},

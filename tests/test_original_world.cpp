@@ -4,6 +4,7 @@
 // und tools/oracle/scenarios/save-world.txt.
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <map>
 #include <memory>
 #include <string>
@@ -16,6 +17,7 @@
 #include "game/original_load.h"
 #include "game/session.h"
 #include "gamedata/original_save.h"
+#include "gamedata/text.h"
 #include "hud/hero_item_sink.h"
 #include "interact/interact_save.h"
 #include "interact/interaction.h"
@@ -32,22 +34,45 @@ std::string world_save(const std::string& game_dir, const char* file) {
     return path_join(sacred::test::oracle_saves_dir(game_dir), file);
 }
 
+// The save with these entries in the hero's list of quest items, as the original writes it (0x5DDA30): the section
+// grows and the ones behind it move.
+std::vector<uint8_t> with_quest_items(std::vector<uint8_t> file, const std::vector<HeroQuestItem>& items) {
+    constexpr uint32_t kContainers = 0x8D;
+    constexpr size_t kDirectory = 0x100, kList = 4 + 4448 + 4 + 4436;  // container 1, its count
+    const auto get = [&file](size_t at) { return ByteView(file.data(), file.size()).read<uint32_t>(at); };
+    size_t entry = kDirectory;
+    while (get(entry) != kContainers) entry += 12;
+    const auto put = [&file](size_t at, uint32_t v) { std::memcpy(file.data() + at, &v, 4); };
+    std::vector<uint8_t> list(8 * items.size());
+    std::memcpy(list.data(), items.data(), list.size());
+    const uint32_t start = get(entry + 4), grown = uint32_t(list.size());
+    put(start + kList, uint32_t(items.size()));
+    put(entry + 8, get(entry + 8) + grown);
+    for (size_t other = kDirectory; other + 12 <= 0x400; other += 12)  // with empty places between
+        if (get(other + 4) > start) put(other + 4, get(other + 4) + grown);
+    file.insert(file.begin() + std::ptrdiff_t(start + kList + 4), list.begin(), list.end());
+    return file;
+}
+
 // Sitzung mit Interaktion, auf die ein Stand angewendet ist, wie in app/save_play.
 struct Loaded {
     std::unique_ptr<game::GameSession> s;
     std::unique_ptr<interact::Interaction> in;
     OriginalSave save;
+    std::vector<std::string> notes;
     explicit operator bool() const { return s != nullptr; }
 };
 
-Loaded load(const Vfs& vfs, const std::string& game_dir, const char* file, void (*edit)(OriginalSave&) = nullptr) {
+Loaded load(const Vfs& vfs, const std::string& game_dir, const char* file, void (*edit)(OriginalSave&) = nullptr,
+            const std::vector<HeroQuestItem>& quest_items = {}) {
     Loaded l;
     const std::string path = world_save(game_dir, file);
     if (!file_exists(path)) {
         std::printf("     übersprungen, Spielstand fehlt: %s\n", path.c_str());
         return l;
     }
-    const std::vector<uint8_t> data = read_file(path);
+    std::vector<uint8_t> data = read_file(path);
+    if (!quest_items.empty()) data = with_quest_items(std::move(data), quest_items);
     l.save = read_original_save(ByteView(data.data(), data.size()));
     if (edit) edit(l.save);
     game::SessionConfig cfg;
@@ -56,12 +81,11 @@ Loaded load(const Vfs& vfs, const std::string& game_dir, const char* file, void 
     l.s = std::make_unique<game::GameSession>(vfs, cfg);
     l.in = std::make_unique<interact::Interaction>(*l.s);
     l.s->load_all();
-    std::vector<std::string> notes;
     std::string error;
-    check(game::apply_original_save(*l.s, l.save, notes, &error), std::string(file) + " angewendet: " + error);
+    check(game::apply_original_save(*l.s, l.save, l.notes, &error), std::string(file) + " angewendet: " + error);
     interact::drop_pending(*l.in);
-    interact::apply_original_world(*l.s, *l.in, l.save, notes);
-    for (const std::string& n : notes) std::printf("     %s: %s\n", file, n.c_str());
+    interact::apply_original_world(*l.s, *l.in, l.save, l.notes);
+    for (const std::string& n : l.notes) std::printf("     %s: %s\n", file, n.c_str());
     return l;
 }
 
@@ -329,4 +353,62 @@ SACRED_TEST_DATA(original_world_picked) {
                 after);
     check(before > 0 && plain > 0, "die frische Sitzung hat Skriptgegenstände liegen");
     check(after <= before - plain, "ohne Gegenstück im Stand bleiben höchstens die mit Funktion 41");
+}
+
+namespace {
+
+// Condition 3A "hero", name.
+bool hero_has(interact::Interaction& in, const char* name) {
+    script::Operand op;
+    op.tag = 0x3A;
+    op.s = "HERO";
+    op.s2 = name;
+    return in.hook_condition(op, script::CallContext()) == 1;
+}
+
+bool noted(const Loaded& l, const std::string& words) {
+    for (const std::string& n : l.notes)
+        if (n.find(words) != std::string::npos) return true;
+    return false;
+}
+
+}  // namespace
+
+// Items a script gave directly (take402, takeit601) stand only in the list of the save.
+SACRED_TEST_DATA(original_world_quest_items) {
+    Vfs vfs(game_dir, "");
+    {
+        const Loaded l = load(vfs, game_dir, "GAME00-quest.PAK");
+        if (!l) return;
+        check(!hero_has(*l.in, "res:6029") && !hero_has(*l.in, "res:6033") && l.in->journal().items().empty(),
+              "without the list nothing is held");
+    }
+    const Loaded l = load(vfs, game_dir, "GAME00-quest.PAK", nullptr, {{6029, 6029}, {6033, 6033}});
+    check(hero_has(*l.in, "res:6029") && hero_has(*l.in, "RES:6033"), "condition 3A knows both");
+    check(!hero_has(*l.in, "res:17562"), "and no other");
+    check(l.in->journal().accepted().size() == 2, "the rest of the save is read as before");
+    const std::vector<interact::QuestItem>& book = l.in->journal().items();
+    check(book.size() == 2 && book[0].type == 6029 && book[1].type == 6033 && !l.in->text(book[0].key).empty(),
+          "the quest book lists them by name");
+    check(!noted(l, "lost"), "nothing is reported as lost");
+    const std::vector<uint8_t> own = interact::save_game(*l.s, *l.in);
+    std::string error;
+    check(interact::load_game(*l.s, *l.in, ByteView(own.data(), own.size()), &error), "own save: " + error);
+    check(hero_has(*l.in, "res:6029") && l.in->journal().items().size() == 2, "and our own save keeps them");
+}
+
+// An entry without a name key makes the original refuse all later ones (0x5D8402): what a
+// function gave that has written its line in the quest book is lost, if the list lacks it.
+SACRED_TEST_DATA(original_world_lost_quest_items) {
+    Vfs vfs(game_dir, "");
+    const auto took = [](OriginalSave& s) {
+        if (s.quests.book.empty()) return;
+        // take402 gives type 6029 and writes this line
+        s.quests.book.front().lines.push_back(sacred_hash("R04NQ02_Log_Qziel"));
+    };
+    const Loaded blocked = load(vfs, game_dir, "GAME00-quest.PAK", took, {{4609, 0}});
+    if (!blocked) return;
+    check(noted(blocked, "lost") && noted(blocked, "res:6029"), "the item of take402 is named");
+    const Loaded open = load(vfs, game_dir, "GAME00-quest.PAK", took, {{6033, 6033}});
+    check(!noted(open, "lost"), "without the nameless entry nothing is");
 }

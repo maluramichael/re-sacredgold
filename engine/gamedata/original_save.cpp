@@ -33,9 +33,8 @@ constexpr uint32_t kQuestMarker = 0x12341234u;  // zwischen den Teilen des Quest
 constexpr uint32_t kCheaterMarker = 0xFEA4FEA4u;
 
 constexpr double kUnitsPerCell = 53.66563;
-constexpr size_t kContainerStride = 4 + 4444;  // Marke und ein Behälter wie 0xCA
-constexpr int kBackpackContainer = 1;          // wie 0xCA der Heldendateien
-constexpr int kSecondContainer = 17;           // wie 0xCB
+constexpr int kBackpackContainer = 1;  // wie 0xCA der Heldendateien
+constexpr int kSecondContainer = 17;   // wie 0xCB
 constexpr size_t kPictureBytes = 128 * 96 * 2;
 
 ByteView view(const std::vector<uint8_t>& v) {
@@ -346,15 +345,16 @@ void read_hero(ByteView file, const AmDirectory& dir, ByteView objects, const st
 
     const std::vector<uint8_t> containers_data = section(file, dir, kSecContainers);
     const ByteView containers = view(containers_data);
-    auto container = [&](int number) {
-        const size_t at_marker = 4 + kContainerStride * size_t(number);
-        if (containers.read<uint32_t>(at_marker) != kBlockMarker)
-            throw std::runtime_error("Spielstand: Behälter ohne Marke");
-        return parse_hero_container(containers.sub(at_marker + 4, kContainerStride - 4));
-    };
     if (containers.size >= 4 && containers.read<uint32_t>(0) > uint32_t(kSecondContainer)) {
-        h.data.backpack = container(kBackpackContainer);
-        h.data.second_container = container(kSecondContainer);
+        size_t next = 4;  // each container is as long as its lists
+        for (int number = 0; number <= kSecondContainer; ++number) {
+            if (containers.read<uint32_t>(next) != kBlockMarker)
+                throw std::runtime_error("Spielstand: Behälter ohne Marke");
+            const ByteView rest = containers.sub(next + 4, containers.size - next - 4);
+            if (number == kBackpackContainer) h.data.backpack = parse_hero_container(rest);
+            if (number == kSecondContainer) h.data.second_container = parse_hero_container(rest);
+            next += 4 + hero_container_size(rest);
+        }
     } else {
         out.notes.push_back("Rucksack fehlt (Abschnitt 0x8D)");
     }

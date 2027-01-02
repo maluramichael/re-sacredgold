@@ -114,6 +114,11 @@ struct BackpackCell {
     uint8_t width = 0, height = 0;
     uint32_t type = 0;
 };
+// Entry of the list of main quest items (cInventoryEntry, 0x5D8280), which condition 3A asks (0x5D8490).
+struct HeroQuestItem {
+    uint32_t type = 0;
+    uint32_t name_key = 0;  // as OriginalObject::name_key; 0 blocks every later entry in the original
+};
 struct HeroContainer {
     uint16_t header[6] = {};
     uint16_t width() const { return header[4]; }
@@ -127,6 +132,8 @@ struct HeroContainer {
     std::array<uint16_t, 5> art_slots{};
     std::array<uint16_t, 5> night_art_slots{};
     int art_selected = 0;
+    // Behind the fixed part, in the original only of a hero who has received some (0x5DDA30).
+    std::vector<HeroQuestItem> quest_items;
 };
 
 // Die Leser der einzelnen Ströme, auch für die Spielstände (gamedata/original_save.h): dort steht der Held im selben
@@ -134,6 +141,8 @@ struct HeroContainer {
 HeroSummary parse_hero_summary(ByteView section);  // 0xC3
 HeroStats parse_hero_stats(ByteView creature);     // 0xC7: Marke 0xFEEDF00D bei 16
 HeroContainer parse_hero_container(ByteView v);    // 0xCA, 0xCB und die Behälter im Spielstand
+// Bytes of the container at the start of v: 4444 and the entries of its two lists (0x5DDA30).
+size_t hero_container_size(ByteView v);
 // Ein Item ab seiner Marke 0xFEEDF00D bei data[marker]; false, wenn dort kein Item-Block steht. end: Byte dahinter.
 bool read_hero_item(ByteView data, size_t marker, HeroItem& out, size_t* end = nullptr);
 

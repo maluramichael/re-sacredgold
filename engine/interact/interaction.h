@@ -281,6 +281,9 @@ public:
     void restore_icon(const std::string& dialog, int image);
     // Questbuch: genau diese Quests sind angenommen (quests.h).
     void restore_journal(const std::vector<QuestRecord>& accepted) { journal_.restore_accepted(accepted); }
+    // List of the main quest items, and a name condition 3A finds with the hero (original_quest_items.h).
+    void restore_quest_items(const std::vector<QuestItem>& items) { journal_.restore_items(items); }
+    void restore_held(const std::string& name);
     // Einen liegenden Gegenstand an den Punkt (px, py) stellen, ungedreht.
     void restore_ground_item(const LootItem& item, double px, double py, int floor) {
         add_ground_item(item, px, py, floor, Vec3{});

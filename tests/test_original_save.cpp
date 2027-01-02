@@ -117,6 +117,17 @@ SACRED_TEST(original_save_synthetic) {
           "Questbuch");
 }
 
+// The list of quest items makes the hero's container longer (0x5DDA30), the second container starts that much later.
+SACRED_TEST(original_save_quest_items) {
+    const OriginalSave s = read_original_save(view(synthetic_save({{6029, 6029}, {6001, 0x80001234u}})));
+    const std::vector<HeroQuestItem>& items = s.hero.data.backpack.quest_items;
+    check(items.size() == 2 && items[0].type == 6029 && items[0].name_key == 6029 && items[1].type == 6001 &&
+              items[1].name_key == 0x80001234u,
+          "types and name keys in order");
+    check(cell_type(s.hero, 6, 3) == 5171 && s.hero.data.second_container.header[0] == 17, "both containers read");
+    check(read_original_save(view(synthetic_save())).hero.data.backpack.quest_items.empty(), "empty list");
+}
+
 SACRED_TEST(original_save_rejects_damage) {
     const Bytes good = synthetic_save();
     auto tries = [](const Bytes& b) {
