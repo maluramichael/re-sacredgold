@@ -9,6 +9,7 @@ march 3484 3658 2
 talk res:17500         # der Torwächter von Khorad-Nur
 answer 1               # seinen Auftrag ablehnen: er greift an
 hunt 3483 3656 6 res:17500  # by name: a turned one (Conversion) cannot be attacked for a while but lives, with the key
+march 3484 3658 2      # a fight can have drawn him away from where the key lies (Dwarf, seed 1, SAC-9333)
 loot 6                 # sein Schlüssel entsperrt das Tor
 march res:18244 6      # der Orkschamane, durch das Tor: Untote gegen Orks
 hunt 3515 3608 12

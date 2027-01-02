@@ -193,20 +193,28 @@ Stand davor (09.12.2026, unter Windows, Startwert 1): 129 Hilfen, 127 davon ohne
 
 ## Andere Heldenklassen
 
-**Current state per class.** This table is the current state; the paragraphs below it are history. The rows of 2026-12-30 and 2026-12-31 are full runs from program start on the Mac (SAC-7759, SAC-7760, SAC-7761, SAC-6751, SAC-6297); the others come from the cards named and from this document (SAC-7757). "not stated" means the source gives no value. Before SAC-7759, on 7cbe17b, the same runs gave: Seraphim seed 1 credits with 172 helps, seed 2 stopped in `26_bibliothek` line 12 after 18, Vampiress seed 1 credits with 20.
+**Current state per class.** This table is the current state; the paragraphs below it are history. The rows are full runs from program start on the Mac. Before SAC-7759, on 7cbe17b, the same runs gave: Seraphim seed 1 credits with 172 helps, seed 2 stopped in `26_bibliothek` line 12 after 18, Vampiress seed 1 credits with 20.
 
 | class | measured on | seed | result | helps | card for the stop |
 |---|---|---|---|---|---|
-| Seraphim (1) | d64d320, 2026-12-31 (SAC-6704) | 1 to 8 | credits | 0 in every run | none |
-| Gladiator (2) | 505e4c2 with SAC-6295, 2026-12-31 | 1 | credits | 0 | none |
-| Battle Mage (3) | 505e4c2 with SAC-6295, 2026-12-31 | 1 | credits | 23 in `11_valor` (96 on c390981) | none |
-| Dark Elf (4) | 505e4c2 with SAC-6295, 2026-12-31 | 1 | credits | 0 | none |
-| Wood Elf (5) | 505e4c2 with SAC-6295, 2026-12-31 | 1 | credits | 10 in `13_demordrey` (0 on a99d812) | none |
-| Vampiress (6) | 505e4c2 with SAC-6295, 2026-12-31 | 1 | credits | 0 (17 on 9e68a74) | none |
-| Dwarf (8) | 505e4c2 with SAC-6295, 2026-12-31 | 1 | credits | 0 (15 on e9b3c92) | none |
-| Dwarf (8) | e9b3c92 with SAC-7761, 2026-12-30 | 2 | credits | 85: 42 in `09_porto`, 43 in `37_lager` | none |
-| Daemon (9) | 505e4c2 with SAC-6295, 2026-12-31 | 1 | credits | 0 (3 on bf6a89c) | none |
-| Daemon (9) | bf6a89c with SAC-6751, 2026-12-30 | 2 | credits | 0 | none |
+| Seraphim (1) | SAC-9333, 2027-01-02 | 1, 2, 3 | credits | 0, 110, 0: 77 in `35_hoehlen`, 3 in `36_keller`, 30 in `37_lager` (0 on 2a13db4) | none |
+| Gladiator (2) | SAC-9333, 2027-01-02 | 1 | credits | 0 | none |
+| Battle Mage (3) | SAC-9333, 2027-01-02 | 1 | credits | 12: 10 in `09_porto`, 1 in `12_krahfels`, 1 in `22_khorad_nur` (23 on 505e4c2) | none |
+| Dark Elf (4) | SAC-9333, 2027-01-02 | 1 | credits | 0 | none |
+| Wood Elf (5) | SAC-9333, 2027-01-02 | 1 | credits | 10: 3 in `09_beute`, 7 in `09_porto` (10 on 505e4c2) | none |
+| Vampiress (6) | SAC-9333, 2027-01-02 | 1 | credits | 6 in `09_porto` (0 on 505e4c2) | none |
+| Dwarf (8) | SAC-9333, 2027-01-02 | 1 | credits | 0 | none |
+| Daemon (9) | SAC-9333, 2027-01-02 | 1 | credits | 0 | none |
+
+**What the kept creatures changed (SAC-9333).** Until then every entering of a sector laid out new foes, and the autopilot, who walks most ways twice, lived on them. Now the killed ones stay dead. Measured on the Mac, full runs, Seraphim, before (2a13db4) and after:
+
+| seed | end of | gold after the last shopping | level | healing potions drunk in the whole run | helps |
+|---|---|---|---|---|---|
+| 1 | `28_luft` | 55,170 before, 14,194 after | | 164 before, 287 after | 0 before, 0 after |
+| 2 | `28_luft` | 60,048 before, 1,534 after | 19 before, 17 after | 317 before, 409 after | 0 before, 110 after |
+| 2 | `35_hoehlen` | 63,655 before, 390 after | 25 before, 24 after | | |
+
+He has less gold for potions and gear, and where many foes stand close together (`35_hoehlen`, seed 2, seven at once) the potions run out. Every section checksum from `04_raeuber` on is a new one, the first three are the same as before. All rows are runs to the credits. They were made before the `march` ahead of `loot 6` in `22_khorad_nur` was added, the Dwarf after it: a fight had drawn him 50 cells away from the gate keeper's key, and he left it there. For the other runs the sections 22 and 23 were played again with that line from their snapshots, all passed.
 
 **`klasse2/03_garnison` line 11, `gate 3778 328 3338 2602` until the time limit** (Gladiator, seeds 1 and 2 on b9cd355, seed 3 passes, SAC-6297): the trigger areas of the way out (`teleportTrigger1_rg1` to `8_rg1`) are not there from the start. `trigger2_2` lays them when the agent Rocheford has reached 3781,333. In seeds 1 and 2 he was there before her, and the area appeared under his feet. An area only fires when he walks in, and `treppe.bin` sends every click around the entrance to 3781,333, the cell he stood on. So he stood there for 1500 s. A player walks off and comes back, now the autopilot does too (`gate`, above). No rule of the game was changed. That the original behaves the same at this place was not measured.
 
