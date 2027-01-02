@@ -79,8 +79,15 @@ bool add_to_all(ItemSums& n, std::vector<SkillSlot>& skills, uint32_t effect, fl
     }
 }
 
+struct Effect {
+    uint32_t id = 0;
+    uint16_t condition = 0;
+    float value = 0;
+};
+
 // 801 to 820 but 813 and 814: the values by kind of damage, attack, defence, tempo and attributes.
-void add_value(ItemSums& n, uint32_t effect, uint16_t cond, float value) {
+void add_value(ItemSums& n, const Effect& e) {
+    const auto [effect, cond, value] = e;
     // Attributboni 815..820 -> a0, a2, a1, a3, a4, a5.
     constexpr int kAttributeOf815[6] = {kStrength, kDexterity, kEndurance, kPhysRegen, kMagRegen, kCharisma};
     if (effect >= 801 && effect <= 804) {
@@ -141,14 +148,15 @@ void raise_skill(std::vector<SkillSlot>& skills, int id, int levels) {
         if (skill.id == id) skill.level = std::min(255, skill.level + levels);
 }
 
-void add_effect(ItemSums& n, std::vector<SkillSlot>& skills, uint32_t effect, uint16_t cond, float value) {
-    if (add_to_all(n, skills, effect, value) || add_to_sum(n, effect, value)) return;
+void add_effect(ItemSums& n, std::vector<SkillSlot>& skills, const Effect& e) {
+    const uint32_t effect = e.id;
+    if (add_to_all(n, skills, effect, e.value) || add_to_sum(n, effect, e.value)) return;
     if (effect < 200 || (effect >= 1000 && effect <= 1200))
-        n.arts[int(effect)] += int(value);  // 0x57AC6E
+        n.arts[int(effect)] += int(e.value);  // 0x57AC6E
     else if (effect >= 600 && effect <= 798)
-        raise_skill(skills, int(effect) - 599, int(value));
+        raise_skill(skills, int(effect) - 599, int(e.value));
     else
-        add_value(n, effect, cond, value);
+        add_value(n, e);
 }
 
 }  // namespace
@@ -186,10 +194,9 @@ ItemSums sum_items(const std::vector<const ItemValues*>& items, int hero_class, 
             const uint32_t effect = v->bonus_effect[s] & 0xFFFF;
             const int scale = int((v->bonus_effect[s] >> 16) & 0xFF);
             if (effect == 0 || !bonus_counts(v->bonus_condition[s], hero_class)) continue;
-            const uint16_t cond = v->bonus_condition[s];
             const float value =
                 scale ? scaled_bonus(v->bonus_value[s], attribute_by_byte(a0, scale)) : float(v->bonus_value[s]);
-            add_effect(n, skills, effect, cond, value);
+            add_effect(n, skills, {effect, v->bonus_condition[s], value});
         }
     }
     return n;
