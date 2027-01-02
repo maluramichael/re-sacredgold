@@ -19,10 +19,10 @@ namespace sacred {
 constexpr int kOriginalSaveSlots = 1000;
 constexpr int kOriginalSaveCount = 512;
 
-// Eigene Plätze 0 bis 99. Platz 0 ist der Schnellspeicher, 90 bis 99 gehören dem Auto-Save (flow/autosave.h), manuelle
-// Stände und der erste freie Platz (free_slot) liegen in 1 bis 89.
+// Eigene Plätze 0 bis 999. Platz 0 ist der Schnellspeicher, manuelle Stände und der erste freie Platz (free_slot)
+// liegen in 1 bis 89, alles ab 90 gehört dem Auto-Save (flow/autosave.h): je Held seine eigenen Plätze.
 constexpr int kAutoSaveFirstSlot = 90;
-constexpr int kAutoSaveMaxSlots = 10;  // 90 bis 99
+constexpr int kAutoSaveMaxSlots = 10;  // je Held; 90 bis 99 zuerst, dann ab 100
 
 std::string original_save_name(int number);  // "GAME05.PAK"
 // Nummern der vorhandenen GAMEnn.PAK im Ordner, aufsteigend.
@@ -34,6 +34,7 @@ struct SaveFileData {
     int64_t time = 0;  // Unix-Sekunden
     Image picture;     // 128 x 96, leer: keins
     std::vector<uint8_t> state;
+    std::string hero;  // auto-save heads only (flow::auto_save_heads): whose it is, "" if the state does not say
 };
 
 class SaveStore {
@@ -46,7 +47,8 @@ public:
     std::vector<SaveFileData> list() const;
     // Erster freier Platz ab 1 unterhalb der Plätze des Auto-Saves (kAutoSaveFirstSlot), -1 wenn keiner.
     int free_slot() const;
-    bool write(const SaveFileData& s) const;
+    // error (optional): errno of the failed write, 0 if the system gave none.
+    bool write(const SaveFileData& s, int* error = nullptr) const;
     bool read(int slot, SaveFileData* out) const;
     bool remove(int slot) const;
 

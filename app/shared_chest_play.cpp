@@ -45,7 +45,7 @@ hud::ChestFrame SharedChestPlay::before_hud(Ui& ui, hud::HudInput& in, hud::Hud&
     io.write_chest = [this](game::SharedChest& c) { return c.save(path_); };
     // Der Spielstand des Helden in den nächsten Platz des Auto-Saves (Rotation), nie in einen manuellen.
     io.save_hero = [&world]() {
-        const int slot = flow::Autosave::pick_slot(world.saves.heads(), world.rotation_slots);
+        const int slot = world.saves.auto_slot(world.session, world.rotation_slots);
         return world.saves.save(slot, flow::Autosave::name_at(int64_t(std::time(nullptr))), &world.session,
                                 &world.interaction);
     };

@@ -1480,6 +1480,7 @@ void GameShell::draw_dialogs(const UiInput& in, const GameFrame& gf) {
     if (menu_play_.is_open()) {
         menu_play_.draw_menu(ui, in, gf.menu_keys);
     }
+    if (const auto f = saves_.take_failure()) achievements_.notify(save_failure_toast(*f, menu_play_.german()));
     achievements_.draw(ui, gf.dt);
 }
 

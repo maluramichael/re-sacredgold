@@ -6,12 +6,15 @@
 // Liste mit, werden nur gelesen und beim Laden auf die Sitzung angewendet (game/original_load.h).
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "flow/save_store.h"
 #include "game/session.h"
 #include "gamedata/original_save.h"
+#include "hud/achievement_toast.h"
 #include "ui/frontend.h"
 
 namespace sacred {
@@ -19,6 +22,16 @@ namespace sacred {
 namespace interact {
 class Interaction;
 }
+
+// Why the last save() wrote nothing.
+struct SaveFailure {
+    enum class Why : uint8_t { NoSession, NoFreeSlot, Write };
+    Why why = Why::Write;
+    int error = 0;  // errno of a failed write, 0 unknown
+};
+
+// The message for the player (the toast of the achievements shows it).
+hud::Toast save_failure_toast(const SaveFailure& f, bool german);
 
 class SavePlay {
 public:
@@ -46,8 +59,10 @@ public:
     // slot -1: erster freier Platz. Ohne geladene Sitzung passiert nichts. Stände des Originals werden nie
     // geschrieben oder gelöscht. true: die Datei steht.
     bool save(int slot, const std::string& name, const game::GameSession* s, interact::Interaction* in);
-    // Die Dateien der eigenen Plätze (Köpfe), für die Rotation des Auto-Saves (flow/autosave.h).
-    std::vector<SaveFileData> heads() const { return store_.list(); }
+    // The slot the next auto-save of this session's hero takes (flow/autosave.h), count slots per hero.
+    int auto_slot(const game::GameSession& s, int count) const;
+    // The failure of the last save() that wrote nothing, once.
+    std::optional<SaveFailure> take_failure() { return std::exchange(failure_, std::nullopt); }
     // Zahl der geschriebenen Stände seit dem Start: der Auto-Save setzt seinen Zeitgeber nach jeder anderen zurück.
     unsigned writes() const { return writes_; }
     void erase(int slot);
@@ -64,6 +79,7 @@ private:
     void export_original(int slot, const std::string& name, int64_t time, const game::GameSession& s);
 
     unsigned writes_ = 0;
+    std::optional<SaveFailure> failure_;
     bool export_ = true;
     std::vector<uint8_t> base_;  // Datei des Originals, aus der die laufende Sitzung geladen wurde
     SaveStore store_;

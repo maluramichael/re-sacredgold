@@ -2,13 +2,16 @@
 
 #include "platform/os.h"
 
+#include <cerrno>
 #include <cstdio>
+#include <cstring>
 #include <ctime>
 #include <stdexcept>
 
 #include "core/file.h"
 #include "core/folders.h"
 #include "core/log.h"
+#include "flow/autosave.h"
 #include "game/hero_character.h"
 #include "game/original_export.h"
 #include "game/original_load.h"
@@ -91,14 +94,47 @@ std::vector<SaveInfo> SavePlay::list(const Frontend& fe) const {
     return out;
 }
 
+hud::Toast save_failure_toast(const SaveFailure& f, bool german) {
+    hud::Toast t;
+    t.heading = german ? "Spielstand" : "Saved game";
+    t.title = german ? "Nicht gespeichert" : "Not saved";
+    switch (f.why) {
+        case SaveFailure::Why::NoSession:
+            t.text = german ? "Kein laufendes Spiel" : "No running game";
+            break;
+        case SaveFailure::Why::NoFreeSlot:
+            t.text = german ? "Kein freier Platz" : "No free slot";
+            break;
+        case SaveFailure::Why::Write:
+            if (f.error == ENOSPC)
+                t.text = german ? "Der Datenträger ist voll" : "The disk is full";
+            else if (f.error == EACCES || f.error == EPERM || f.error == EROFS)
+                t.text = german ? "Keine Schreibrechte im Ordner save" : "No write access to the save folder";
+            else if (f.error != 0)
+                t.text = std::strerror(f.error);
+            else
+                t.text = german ? "Die Datei ließ sich nicht schreiben" : "The file could not be written";
+            break;
+    }
+    return t;
+}
+
+int SavePlay::auto_slot(const game::GameSession& s, int count) const {
+    const game::HeroChoice& c = s.config().hero;
+    return flow::Autosave::pick_slot(flow::auto_save_heads(store_), count,
+                                     flow::hero_key(c.hero_class, c.underworld, c.name));
+}
+
 bool SavePlay::save(int slot, const std::string& name, const game::GameSession* s, interact::Interaction* in) {
     if (!s || !in || !s->loaded()) {
         log_line("Spielstand: keine laufende Sitzung");
+        failure_ = SaveFailure{SaveFailure::Why::NoSession};
         return false;
     }
     if (slot < 0 || slot >= kOriginalSaveSlots) slot = store_.free_slot();
     if (slot < 0) {
         log_line("Spielstand: kein freier Platz");
+        failure_ = SaveFailure{SaveFailure::Why::NoFreeSlot};
         return false;
     }
     SaveFileData d;
@@ -109,10 +145,14 @@ bool SavePlay::save(int slot, const std::string& name, const game::GameSession* 
     in->end_master();  // the runes in the combat master's slots back into the backpack
     in->end_smith();   // Gegenstände auf der Werkbank des Schmieds zurück in den Rucksack
     d.state = interact::save_game(*s, *in);
-    const bool ok = store_.write(d);
+    int error = 0;
+    const bool ok = store_.write(d, &error);
     log_line("Spielstand: Platz %d \"%s\" %s (%zu Byte)", slot, d.name.c_str(),
              ok ? "geschrieben" : "NICHT geschrieben", d.state.size());
-    if (ok) ++writes_;
+    if (ok)
+        ++writes_;
+    else
+        failure_ = SaveFailure{SaveFailure::Why::Write, error};
     if (ok) export_original(slot, d.name, d.time, *s);
     return ok;
 }

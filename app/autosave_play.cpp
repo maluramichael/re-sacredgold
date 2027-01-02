@@ -47,7 +47,7 @@ bool AutosavePlay::frame(const AutosaveScene& scene, SavePlay& saves, game::Game
     f.save_now = now_;
     now_ = false;
     if (!logic_.update(f)) return false;
-    const int slot = flow::Autosave::pick_slot(saves.heads(), logic_.config().slots);
+    const int slot = saves.auto_slot(s, logic_.config().slots);
     const bool ok = saves.save(slot, flow::Autosave::name_at(int64_t(std::time(nullptr))), &s, &in);
     seen_writes_ = saves.writes();
     if (ok) {

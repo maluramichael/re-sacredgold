@@ -3,6 +3,7 @@
 #include "platform/os.h"
 
 #include <algorithm>
+#include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <exception>
@@ -106,7 +107,7 @@ std::string SaveStore::file_name(int slot) {
 
 std::vector<SaveFileData> SaveStore::list() const {
     std::vector<SaveFileData> out;
-    for (int slot = 0; slot < 100; ++slot) {
+    for (int slot = 0; slot < kOriginalSaveSlots; ++slot) {
         const std::string p = path_join(dir_, file_name(slot));
         if (!file_exists(p)) continue;
         try {
@@ -126,7 +127,7 @@ int SaveStore::free_slot() const {
     return -1;
 }
 
-bool SaveStore::write(const SaveFileData& s) const {
+bool SaveStore::write(const SaveFileData& s, int* error) const {
     try {
         re::make_dirs(dir_);
         std::vector<uint8_t> d;
@@ -146,7 +147,10 @@ bool SaveStore::write(const SaveFileData& s) const {
         put32(d, uint32_t(s.state.size()));
         d.insert(d.end(), s.state.begin(), s.state.end());
         // Erst in eine Hilfsdatei, dann umbenennen: ein Abbruch lässt keinen halben Spielstand zurück.
-        return re::write_file(path_join(dir_, file_name(s.slot)), d);
+        errno = 0;
+        const bool ok = re::write_file(path_join(dir_, file_name(s.slot)), d);
+        if (!ok && error) *error = errno;
+        return ok;
     } catch (const std::exception&) {
         return false;
     }

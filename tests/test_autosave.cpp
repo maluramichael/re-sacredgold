@@ -8,6 +8,8 @@
 #include "check.h"
 #include "core/file.h"
 #include "flow/autosave.h"
+#include "game/save_io.h"
+#include "game/savegame.h"
 #include "re/menu_standard.h"
 #include "ui/internal_menu.h"
 #include "ui/settings.h"
@@ -175,18 +177,22 @@ SACRED_TEST(autosave_never_in_original_mode) {
 }
 
 SACRED_TEST(autosave_rotation) {
-    check(Autosave::pick_slot({}, 3) == 97, "leer: der erste der obersten drei Plätze");
-    check(Autosave::pick_slot({head(97, 10)}, 3) == 98 && Autosave::pick_slot({head(97, 10), head(98, 20)}, 3) == 99,
+    check(Autosave::pick_slot({}, 3, "") == 97, "leer: der erste der obersten drei Plätze");
+    check(Autosave::pick_slot({head(97, 10)}, 3, "") == 98 &&
+              Autosave::pick_slot({head(97, 10), head(98, 20)}, 3, "") == 99,
           "freie Plätze zuerst");
     const std::vector<SaveFileData> full = {head(97, 300), head(98, 100), head(99, 200)};
-    check(Autosave::pick_slot(full, 3) == 98, "alle belegt: der älteste");
-    check(Autosave::pick_slot({head(97, 5), head(98, 5), head(99, 5)}, 3) == 97, "gleiche Zeit: der niedrigere Platz");
-    check(Autosave::pick_slot({}, 1) == 99 && Autosave::pick_slot({head(99, 1)}, 1) == 99, "ein Platz: immer 99");
-    check(Autosave::pick_slot({}, 10) == 90 && Autosave::pick_slot({}, 99) == 90 && Autosave::pick_slot({}, 0) == 99,
+    check(Autosave::pick_slot(full, 3, "") == 98, "alle belegt: der älteste");
+    check(Autosave::pick_slot({head(97, 5), head(98, 5), head(99, 5)}, 3, "") == 97,
+          "gleiche Zeit: der niedrigere Platz");
+    check(Autosave::pick_slot({}, 1, "") == 99 && Autosave::pick_slot({head(99, 1)}, 1, "") == 99,
+          "ein Platz: immer 99");
+    check(Autosave::pick_slot({}, 10, "") == 90 && Autosave::pick_slot({}, 99, "") == 90 &&
+              Autosave::pick_slot({}, 0, "") == 99,
           "Zahl der Plätze auf 1 bis 10 begrenzt");
     // Schnellspeicher, manuelle Stände und Reste eines früheren größeren Bereichs zählen nicht.
     const std::vector<SaveFileData> other = {head(0, 1), head(1, 1), head(50, 1), head(96, 1), head(98, 7)};
-    check(Autosave::pick_slot(other, 3) == 97,
+    check(Autosave::pick_slot(other, 3, "") == 97,
           "Platz 0, manuelle Plätze und 96 (außerhalb von drei) werden übergangen");
     const std::string name = Autosave::name_at(1765000000);
     check(name.size() == 14 && name.compare(0, 9, "Autosave ") == 0 && name[11] == ':', "Name \"Autosave HH:MM\"");
@@ -199,12 +205,28 @@ std::string temp_dir_for_autosave() {
 }
 
 void clean_store(const SaveStore& st) {
-    for (int i = 0; i < 100; ++i) st.remove(i);
+    for (int i = 0; i < kOriginalSaveSlots; ++i) st.remove(i);
     for (const int i : {97, 98, 99}) {
         const std::string p = path_join(st.dir(), SaveStore::file_name(i)) + ".tmp";
         re::remove_dir(p);
         re::remove_file(p);
     }
+}
+
+// The head of a state as game/savegame.cpp writes it.
+std::vector<uint8_t> state_head(uint32_t hero_class, bool underworld, const std::string& name) {
+    game::SaveWriter w;
+    w.u32(game::kSaveMagic);
+    w.u32(game::kSaveVersion);
+    w.u32(hero_class);
+    w.u32(0);
+    w.boolean(underworld);
+    w.u8(0);
+    w.u32(1);
+    w.u32(1);
+    w.f64(0);
+    w.str(name);
+    return w.take();
 }
 
 SaveFileData state_of(int slot, int64_t time, uint8_t fill) {
@@ -228,7 +250,7 @@ SACRED_TEST(autosave_rotation_on_disk) {
           "Schnellspeicher und manuelle Stände geschrieben");
     std::vector<int> used;
     for (int i = 0; i < 7; ++i) {
-        const int slot = Autosave::pick_slot(st.list(), 3);
+        const int slot = Autosave::pick_slot(st.list(), 3, "");
         used.push_back(slot);
         check(st.write(state_of(slot, 2000 + i, uint8_t(i))), "Auto-Save geschrieben");
     }
@@ -248,6 +270,51 @@ SACRED_TEST(autosave_rotation_on_disk) {
     st.remove(40);
     check(st.free_slot() == 40, "erster freier Platz ist wieder 40");
     for (int i = 1; i < kAutoSaveFirstSlot; ++i) st.remove(i);
+    clean_store(st);
+    re::remove_dir(dir);
+}
+
+constexpr bool kAncaria = false, kUnderworld = true;  // the campaign of a hero
+
+// Card SAC-9355: a second hero must not overwrite the auto-saves of the first. The heads come from the state, so the
+// auto-saves written before this rule belong to their hero too.
+SACRED_TEST(autosave_slots_per_hero) {
+    const std::string dir = temp_dir_for_autosave();
+    const SaveStore st(dir);
+    clean_store(st);
+    const std::string anna = flow::hero_key(1, kAncaria, "Anna"), boris = flow::hero_key(3, kUnderworld, "Boris");
+    const auto save = [&st](const std::string& key, uint32_t cls, bool underworld, const char* name, int64_t time) {
+        SaveFileData d = state_of(Autosave::pick_slot(flow::auto_save_heads(st), 3, key), time, 0);
+        d.state = state_head(cls, underworld, name);
+        check(st.write(d), "auto-save written");
+        return d.slot;
+    };
+    std::vector<int> a, b;
+    for (int i = 0; i < 4; ++i) a.push_back(save(anna, 1, kAncaria, "Anna", 1000 + i));
+    for (int i = 0; i < 4; ++i) b.push_back(save(boris, 3, kUnderworld, "Boris", 2000 + i));
+    check(a == std::vector<int>({97, 98, 99, 97}), "the first hero keeps 97 to 99");
+    check(b == std::vector<int>({90, 91, 92, 90}), "the second hero gets three slots of its own");
+    save("5 a Cara", 5, kAncaria, "Cara", 3000);
+    save("5 a Cara", 5, kAncaria, "Cara", 3001);
+    save("5 a Cara", 5, kAncaria, "Cara", 3002);
+    std::vector<int> d;
+    d.push_back(save("7 a Dana", 7, kAncaria, "Dana", 4000));
+    d.push_back(save("7 a Dana", 7, kAncaria, "Dana", 4001));
+    check(d == std::vector<int>({96, 100}), "past 99 the slots go on at 100");
+    check(flow::auto_save_heads(st).size() == 11 && save(anna, 1, kAncaria, "Anna", 5000) == 98,
+          "every slot is listed, the first hero still rotates over its own");
+    clean_store(st);
+    re::remove_dir(dir);
+}
+
+// A write that fails says why.
+SACRED_TEST(autosave_write_error) {
+    const std::string dir = temp_dir_for_autosave();
+    const SaveStore st(dir);
+    clean_store(st);
+    re::make_dirs(path_join(dir, SaveStore::file_name(97)) + ".tmp");
+    int error = 0;
+    check(!st.write(state_of(97, 1000, 1), &error) && error != 0, "the errno of the failed write comes back");
     clean_store(st);
     re::remove_dir(dir);
 }

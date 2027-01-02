@@ -3,11 +3,14 @@
 #include "platform/os.h"
 
 #include <algorithm>
+#include <bitset>
 #include <cstdio>
 #include <ctime>
 
+#include "core/bytes.h"
 #include "flow/fight_music.h"
 #include "game/combat.h"
+#include "game/savegame.h"
 #include "game/session.h"
 
 namespace sacred::flow {
@@ -72,18 +75,45 @@ bool Autosave::update(const AutosaveFrame& f) {
     return true;
 }
 
-int Autosave::pick_slot(const std::vector<SaveFileData>& heads, int count) {
+int Autosave::pick_slot(const std::vector<SaveFileData>& heads, int count, const std::string& hero) {
     count = std::clamp(count, 1, kAutoSaveMaxSlots);
-    const int first = kAutoSaveFirstSlot + kAutoSaveMaxSlots - count;
-    const SaveFileData* oldest = nullptr;
-    for (int slot = first; slot < kAutoSaveFirstSlot + kAutoSaveMaxSlots; ++slot) {
-        const auto it =
-            std::find_if(heads.begin(), heads.end(), [slot](const SaveFileData& h) { return h.slot == slot; });
-        if (it == heads.end()) return slot;
-        if (!oldest || it->time < oldest->time)
-            oldest = &*it;  // aufsteigend durchlaufen: bei Gleichstand der niedrigere
+    std::bitset<kOriginalSaveSlots> taken;
+    const SaveFileData* oldest_own = nullptr;
+    const SaveFileData* oldest_any = nullptr;
+    int own = 0;
+    for (const SaveFileData& h : heads) {
+        if (h.slot < kAutoSaveFirstSlot || h.slot >= kOriginalSaveSlots) continue;
+        taken.set(size_t(h.slot));
+        const auto older = [&h](const SaveFileData* o) {
+            return !o || h.time < o->time || (h.time == o->time && h.slot < o->slot);
+        };
+        if (older(oldest_any)) oldest_any = &h;
+        if (h.hero != hero) continue;
+        ++own;
+        if (older(oldest_own)) oldest_own = &h;
     }
-    return oldest->slot;
+    if (own >= count) return oldest_own->slot;
+    constexpr int kLegacyEnd = kAutoSaveFirstSlot + kAutoSaveMaxSlots;  // 90 to 99, the slots before this were shared
+    for (int slot = kLegacyEnd - count; slot < kLegacyEnd; ++slot)
+        if (!taken[size_t(slot)]) return slot;
+    for (int slot = kAutoSaveFirstSlot; slot < kOriginalSaveSlots; ++slot)
+        if (!taken[size_t(slot)]) return slot;
+    return (oldest_own ? oldest_own : oldest_any)->slot;
+}
+
+std::string hero_key(uint32_t hero_class, bool underworld, const std::string& name) {
+    return std::to_string(hero_class) + (underworld ? " u " : " a ") + name;
+}
+
+std::vector<SaveFileData> auto_save_heads(const SaveStore& store) {
+    std::vector<SaveFileData> heads = store.list();
+    for (SaveFileData& h : heads) {
+        SaveFileData full;
+        if (h.slot < kAutoSaveFirstSlot || !store.read(h.slot, &full)) continue;
+        const game::SaveHeader s = game::read_save_header(ByteView(full.state.data(), full.state.size()));
+        if (s.valid) h.hero = hero_key(s.hero_class, s.underworld, s.name);
+    }
+    return heads;
 }
 
 std::string Autosave::name_at(int64_t unix_time) {

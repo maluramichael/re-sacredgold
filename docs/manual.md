@@ -47,7 +47,7 @@ All of them are off in original mode (`-original` or the tick box in the launche
 
 - **Item comparison** in the tooltip: green is better, red is worse than what you wear.
 - **Loot filter:** dims or hides the names of unwanted loot by quality, type and value (`loot_filter`); hold X to see all names.
-- **Auto-save:** every 5 minutes of active play (1 to 60) into rotating slots (3 by default, 90 to 99 are reserved for it). It waits until a fight is over and never touches your own saves. Keys in `sacred.ini`: `modern_autosave`, `autosave_minutes`, `autosave_slots`, `autosave_wait_combat`. The original's "Autosave" option is separate and saves at quest save points only.
+- **Auto-save:** every 5 minutes of active play (1 to 60) into rotating slots of each hero (3 by default, everything from slot 90 up is reserved for it). It waits until a fight is over and never touches your own saves. A save that fails shows why. Keys in `sacred.ini`: `modern_autosave`, `autosave_minutes`, `autosave_slots`, `autosave_wait_combat`. The original's "Autosave" option is separate and saves at quest save points only.
 - **Achievements:** 30 of them, counted per hero, with a message at the top of the screen. The progress of all heroes is in `achievements.json` next to `sacred.ini`. A game with a cheat is not written there. Details: [module-events.md](module-events.md) (German).
 - **Session statistics**, an optional damage meter (`damage_meter`) and a small map at the top right (`minimap`).
 - **Shared chest:** one chest of 20 x 8 cells for all your heroes (`shared_chest`), opened from F10, not during a fight. A crash can leave an item twice but never loses it.

@@ -43,6 +43,8 @@ public:
     void reset();
     // Je Bild im Spiel, vor dem Zeichnen: stellt den Zähler nach Einstellung und Ort.
     void update(game::GameSession& s, const UiSettings& settings, const AchievementContext& where);
+    // Another message of the game in the same place and queue (a failed save).
+    void notify(hud::Toast t) { toasts_.push(std::move(t)); }
     // Toast und Schadensanzeige zeichnen (über der Oberfläche).
     void draw(Ui& ui, double dt) {
         if (meter_) stats_.draw(ui, where_.german);
