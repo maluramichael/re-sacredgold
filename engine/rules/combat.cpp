@@ -186,20 +186,21 @@ StrikeResult resolve_strike(const Balance& b, Random& r, const CombatBlock& atk,
         D *= b.f(bal::VWFakBoss);
     else if (def.champion)
         D *= b.f(bal::VWFakChamp);
-    // 7. Schwierigkeit, nur zwischen Spieler und Kreatur.
+    float fixed_sum = 0;
+    for (float v : ctx.fixed_damage) fixed_sum += v;
+    const bool fixed = fixed_sum > 0;
+    // 7. Schwierigkeit, nur zwischen Spieler und Kreatur. Fixed damage jumps over it (0x56B939 to 0x56C156).
     const bool npc_to_player = !ctx.attacker_player && ctx.defender_player;
     const bool player_to_npc = ctx.attacker_player && !ctx.defender_player;
     if (npc_to_player) A *= dr.proz_aw;
-    if (player_to_npc) {
+    if (player_to_npc && !fixed) {
         D *= dr.proz_aw;
         for (float& v : resist) v *= dr.proz_res;
     }
 
     // 8./9. Feste Schäden treffen immer, sonst Trefferwurf. Der Getroffene würfelt in jedem Fall zuerst.
     roll_record(r, def);
-    float fixed_sum = 0;
-    for (float v : ctx.fixed_damage) fixed_sum += v;
-    if (fixed_sum > 0) {
+    if (fixed) {
         res.hit = true;
         res.chance = 1;
         res.rolled = ctx.fixed_damage;

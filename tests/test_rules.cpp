@@ -580,6 +580,42 @@ SACRED_TEST_DATA(rules_strike_order) {
     check(!none.applied && pr.state() == Random(3).state(), "Gift unter dem Widerstand zieht keinen Zufall");
 }
 
+SACRED_TEST_DATA(rules_difficulty_resistance) {
+    const GameData& g = data(game_dir);
+    const Balance b(g.balance);
+    CombatBlock hero, creature;
+    hero.level = creature.level = 6;  // no weighting by level
+    hero.attack = 20;
+    hero.damage_min = hero.damage_max = {100, 100, 100, 100};
+    creature.resistance = {50, 40, 30, 20};
+    for (int d = 0; d < kDifficulties; ++d) {
+        StrikeContext weapon;
+        weapon.difficulty = Difficulty(d);
+        weapon.attacker_player = true;
+        weapon.no_roll = true;
+        StrikeContext spell = weapon;
+        spell.spell = true;
+        spell.fixed_damage = {100, 100, 100, 100};
+        Random r(1);
+        const StrikeResult by_spell = resolve_strike(b, r, hero, creature, spell);
+        const StrikeResult by_weapon = resolve_strike(b, r, hero, creature, weapon);
+        const float proz_res = difficulty_rules(b, weapon.difficulty).proz_res;
+        const float balance = b.f(bal::BalanceDmg) * b.f(bal::BalanceRes);
+        bool spell_right = true, weapon_right = true;
+        for (size_t k = 0; k < size_t(kDamageKinds); ++k) {
+            const float resist = creature.resistance[k];
+            spell_right =
+                spell_right && nearby(by_spell.dealt[k], damage_after_resistance(100, resist, 1) * balance, 1e-3);
+            weapon_right = weapon_right && nearby(by_weapon.dealt[k],
+                                                  damage_after_resistance(100, resist * proz_res, 1) * balance, 1e-3);
+        }
+        check(spell_right, "difficulty " + num(d) + ": the resistance to a spell stays as it is (0x56B939), total " +
+                               fmt("%.2f", by_spell.total));
+        check(weapon_right, "difficulty " + num(d) + ": the resistance to a weapon times ProzRes " +
+                                fmt("%.2f", proz_res) + " (0x56BC3A), total " + fmt("%.2f", by_weapon.total));
+    }
+}
+
 SACRED_TEST_DATA(rules_first_levels) {
     const GameData& g = data(game_dir);
     const Balance b(g.balance);
