@@ -38,7 +38,7 @@ uint32_t wear(game::HeroCharacter& hero, const GameData& g, int effect, int valu
 }
 
 GameData load_data(const std::string& dir) {
-    Vfs vfs(dir, "");
+    const Vfs vfs(dir, "");
     return GameData::load(vfs);
 }
 

@@ -79,6 +79,78 @@ bool add_to_all(ItemSums& n, std::vector<SkillSlot>& skills, uint32_t effect, fl
     }
 }
 
+// 801 to 820 but 813 and 814: the values by kind of damage, attack, defence, tempo and attributes.
+void add_value(ItemSums& n, uint32_t effect, uint16_t cond, float value) {
+    // Attributboni 815..820 -> a0, a2, a1, a3, a4, a5.
+    constexpr int kAttributeOf815[6] = {kStrength, kDexterity, kEndurance, kPhysRegen, kMagRegen, kCharisma};
+    if (effect >= 801 && effect <= 804) {
+        const size_t kind = effect - 801;
+        if (cond & 0x8000) {
+            n.resist[kind] += value;
+        } else {
+            n.damage_min[kind] += value;
+            n.damage_max[kind] += value;
+        }
+    } else if (effect >= 805 && effect <= 808) {
+        PerKind& m = (cond & 0x8000)   ? n.resist_mult
+                     : (cond & 0x4000) ? n.weapon_mult
+                     : (cond & 0x2000) ? n.spell_mult
+                                       : n.mult;
+        m[effect - 805] += value / 100.0f;
+    } else if (effect == 809) {
+        n.attack_mult += value / 100.0f;
+    } else if (effect == 810) {
+        n.defense_mult += value / 100.0f;
+    } else if (effect == 811) {
+        n.speed += int(value);
+    } else if (effect == 812) {
+        n.pace += int(value);
+    } else if (effect >= 815 && effect <= 820) {
+        n.attributes[size_t(kAttributeOf815[effect - 815])] += int(value);
+    }
+}
+
+// The effects with a sum of their own; false for any other.
+bool add_to_sum(ItemSums& n, uint32_t effect, float value) {
+    switch (effect) {
+        case 813:
+            n.spell_regen += value;
+            return true;
+        case 814:
+            n.art_regen += value;
+            return true;
+        case 840:
+            n.luck += value;
+            return true;
+        case 843:
+            n.experience += value;
+            return true;
+        case 858:
+            n.magic_defence += value;
+            return true;
+        case 859:
+            n.critical += value;
+            return true;
+        default:
+            return false;
+    }
+}
+
+void raise_skill(std::vector<SkillSlot>& skills, int id, int levels) {
+    for (SkillSlot& skill : skills)
+        if (skill.id == id) skill.level = std::min(255, skill.level + levels);
+}
+
+void add_effect(ItemSums& n, std::vector<SkillSlot>& skills, uint32_t effect, uint16_t cond, float value) {
+    if (add_to_all(n, skills, effect, value) || add_to_sum(n, effect, value)) return;
+    if (effect < 200 || (effect >= 1000 && effect <= 1200))
+        n.arts[int(effect)] += int(value);  // 0x57AC6E
+    else if (effect >= 600 && effect <= 798)
+        raise_skill(skills, int(effect) - 599, int(value));
+    else
+        add_value(n, effect, cond, value);
+}
+
 }  // namespace
 
 PerKind dominance_bonus(const std::vector<const ItemValues*>& items) {
@@ -101,8 +173,6 @@ PerKind dominance_bonus(const std::vector<const ItemValues*>& items) {
 ItemSums sum_items(const std::vector<const ItemValues*>& items, int hero_class, const std::array<int, kAttributes>& a0,
                    std::vector<SkillSlot>& skills) {
     ItemSums n;
-    // Attributboni 815..820 -> a0, a2, a1, a3, a4, a5.
-    const int attr_of_815[6] = {kStrength, kDexterity, kEndurance, kPhysRegen, kMagRegen, kCharisma};
     for (const ItemValues* v : items) {
         if (!v) continue;
         for (int i = 0; i < kDamageKinds; ++i) {
@@ -119,50 +189,7 @@ ItemSums sum_items(const std::vector<const ItemValues*>& items, int hero_class, 
             const uint16_t cond = v->bonus_condition[s];
             const float value =
                 scale ? scaled_bonus(v->bonus_value[s], attribute_by_byte(a0, scale)) : float(v->bonus_value[s]);
-            if (add_to_all(n, skills, effect, value)) continue;
-            if (effect >= 801 && effect <= 804) {
-                const int kind = int(effect - 801);
-                if (cond & 0x8000)
-                    n.resist[kind] += value;
-                else {
-                    n.damage_min[kind] += value;
-                    n.damage_max[kind] += value;
-                }
-            } else if (effect >= 805 && effect <= 808) {
-                PerKind& m = (cond & 0x8000)   ? n.resist_mult
-                             : (cond & 0x4000) ? n.weapon_mult
-                             : (cond & 0x2000) ? n.spell_mult
-                                               : n.mult;
-                m[effect - 805] += value / 100.0f;
-            } else if (effect == 813) {
-                n.spell_regen += value;
-            } else if (effect == 814) {
-                n.art_regen += value;
-            } else if (effect == 840) {
-                n.luck += value;
-            } else if (effect == 843) {
-                n.experience += value;
-            } else if (effect == 858) {
-                n.magic_defence += value;
-            } else if (effect == 859) {
-                n.critical += value;
-            } else if (effect < 200 || (effect >= 1000 && effect <= 1200)) {
-                n.arts[int(effect)] += int(value);  // 0x57AC6E
-            } else if (effect == 809) {
-                n.attack_mult += value / 100.0f;
-            } else if (effect == 810) {
-                n.defense_mult += value / 100.0f;
-            } else if (effect == 811) {
-                n.speed += int(value);
-            } else if (effect == 812) {
-                n.pace += int(value);
-            } else if (effect >= 815 && effect <= 820) {
-                n.attributes[size_t(attr_of_815[effect - 815])] += int(value);
-            } else if (effect >= 600 && effect <= 798) {
-                const int id = int(effect) - 599;
-                for (SkillSlot& sk : skills)
-                    if (sk.id == id) sk.level = std::min(255, sk.level + int(value));
-            }
+            add_effect(n, skills, effect, cond, value);
         }
     }
     return n;
