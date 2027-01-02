@@ -103,7 +103,9 @@ Sechserzeilen nach Schwierigkeit halten [Silber, Gold, Platin, Niob, global, Bro
 | Goldverlust beim Tod | floor(Gold/n), n = 20, 10, 7, 5, 2 | OS `0x53E4A8`; belegt: 500 → 475 |
 | Heldenvorlagen | `sheet_from_template`: Klasse, Stufe 1, 5.000 Gold, Grundwerte = Creature.pak der Klasse, Fertigkeiten mit Basis + Bonus, angelegte Items über die Objektkennungen | belegt (Test `rules_heroes`): alle 8, die Werte der Seraphim und des Gladiators wie oben, Tempo 154 und Gang 132 der Seraphim (140 + 811, 130 + 812) |
 
-Vermutet: Fertigkeit 11 (Rüstung) multipliziert jeden Widerstand mit 1 + v/100 der Kurve R..Ph/Fe/Ma/Gi; die Quellen sagen nur "and the skill 11 curve". Die Zuordnung Waffenart → Waffenfertigkeit (3, 4, 5, 6, 7, 13) steht in keiner Quelle; `HeroInput::weapon_skill` legt der Aufrufer fest. Die Gesamtsumme der Lebenspunkte auf Stufe 5 mit verteilten Punkten (OS nennt 204) wird nicht erreicht (198); unklar, welcher weitere Zustand dort einging.
+Armour (skill 11, `0x568181..0x5681EE`) adds each resistance curve (physical, fire, magic, poison) times 0.01 to the corresponding factor at +0xD6..+0xE2. A 50% item and a skill worth v% therefore give a factor of 1.5 + v/100 before attribute bonuses. The pace at +0x40 gains the R_SP curve value, with the sum truncated to an integer. `rules_armour_skill` checks both a hero and a level 30 creature with skill level 10.
+
+Die Zuordnung Waffenart → Waffenfertigkeit (3, 4, 5, 6, 7, 13) steht in keiner Quelle; `HeroInput::weapon_skill` legt der Aufrufer fest. Die Gesamtsumme der Lebenspunkte auf Stufe 5 mit verteilten Punkten (OS nennt 204) wird nicht erreicht (198); unklar, welcher weitere Zustand dort einging.
 
 ## Schwierigkeit und Kreaturstufen
 

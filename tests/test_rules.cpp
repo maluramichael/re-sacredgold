@@ -308,6 +308,31 @@ SACRED_TEST_DATA(rules_foe_bonus) {
           "A creature's weapon counts class 1 against the hero");
 }
 
+SACRED_TEST_DATA(rules_armour_skill) {
+    const GameData& g = data(game_dir);
+    const Balance b(g.balance);
+    ItemValues item;
+    item.resist[kPhysical] = 100;
+    item.bonus_effect[0] = 847;
+    item.bonus_value[0] = 50;
+    HeroInput hero;
+    hero.skills = {{kSkillArmour, 10}};
+    hero.equipped = {&item};
+    CreatureRecord npc{};
+    npc.skills[0] = kSkillArmour;
+    CreatureGear gear;
+    gear.items = {&item};
+    const auto player = compute_hero_block(b, creature(g, 1), hero);
+    constexpr bool boss = false, champion = false;
+    const auto foe = compute_creature_block(b, npc, 30, Difficulty::Bronze, boss, champion, gear);
+    const float expected = 150 + skill_curve(b.curve(bal::R_Ph), 10);
+    for (const auto* block : {&player, &foe}) {
+        check(nearby(block->resistance[kPhysical], expected, 0.001), "Armour adds to the item's 50 percent");
+        check(nearby(block->resistance_factor[kPhysical], expected / 100, 0.001), "Strike factor includes armour");
+        check(block->pace == 130 + int(skill_curve(b.curve(bal::R_SP), 10)), "Armour increases pace");
+    }
+}
+
 SACRED_TEST_DATA(rules_creatures) {
     const GameData& g = data(game_dir);
     const Balance b(g.balance);

@@ -194,7 +194,7 @@ std::array<int, kAttributes> attributes_of(const StatInput& in) {
 }
 
 PerKind resistances(const Balance& b, const StatInput& in, const std::array<int, kAttributes>& a, const PerKind& flat,
-                    float armor_skill, const PerKind& factor_add, PerKind* factors) {
+                    const PerKind& armor_skill, const PerKind& factor_add, PerKind* factors) {
     const float F = level_factor(b.f(bal::BalStatOff), in.level);
     const float raw[kDamageKinds] = {float(a[kPhysRegen] + a[kEndurance]), float(a[kDexterity]), float(a[kMagRegen]),
                                      float(a[kCharisma] + a[kEndurance])};
@@ -203,7 +203,7 @@ PerKind resistances(const Balance& b, const StatInput& in, const std::array<int,
     PerKind r{};
     for (int k = 0; k < kDamageKinds; ++k) {
         const float base = raw[k] / b.f(bal::BalanceResPh, k) + flat[k];
-        const float factor = 1.0f + endurance_part / b.f(bal::BalCharR, k) + armor_skill / 100.0f + factor_add[k];
+        const float factor = 1.0f + endurance_part / b.f(bal::BalCharR, k) + factor_add[k] + armor_skill[k];
         r[k] = std::max(0.0f, base * factor);
         if (factors) (*factors)[k] = factor;
     }
@@ -294,7 +294,8 @@ struct SkillEffects {
     float attack = 0;   // +0xE6
     float defense = 0;  // +0xEA
     float speed = 0;    // Angriffstempo
-    float armor[kDamageKinds] = {};
+    PerKind armor{};
+    float pace = 0;
     int constitution = 0;
 };
 
@@ -329,9 +330,10 @@ SkillEffects apply_skills(const Balance& b, const std::vector<SkillSlot>& skills
             case 10:
                 e.constitution = s.level;
                 break;
-            case 11: {
+            case kSkillArmour: {
                 const uint32_t k[4] = {bal::R_Ph, bal::R_Fe, bal::R_Ma, bal::R_Gi};
-                for (int i = 0; i < kDamageKinds; ++i) e.armor[i] = skill_curve(b.curve(k[i]), s.level);
+                for (int i = 0; i < kDamageKinds; ++i) add_pct(e.armor[i], skill_curve(b.curve(k[i]), s.level));
+                e.pace += skill_curve(b.curve(bal::R_SP), s.level);
                 break;
             }
             default:
@@ -365,6 +367,11 @@ int level_of(const std::vector<SkillSlot>& skills, int id) {
     for (const SkillSlot& s : skills)
         if (id != 0 && s.id == id) return s.level;
     return 0;
+}
+
+void add_skill_speeds(Speeds& speeds, const SkillEffects& e) {
+    speeds.attack += int(e.speed);
+    speeds.pace = int(float(speeds.pace) + e.pace);  // 0x5681E1: truncate the sum
 }
 
 // What gear above the wearer's level takes, before the limits (0x57C6BB..0x57CA1F).
@@ -497,19 +504,16 @@ CombatBlock compute_creature_block(const Balance& b, const CreatureRecord& c, in
         k.damage_max[i] = (k.damage_max[i] + items.damage_max[i]) * k.damage_factor[i];
         flat_res[i] += items.resist[i];
     }
-    float armor = 0;
-    for (float v : e.armor) armor = std::max(armor, v);  // vermutet: eine Kurve je Art, hier gleich behandelt
-    k.resistance = resistances(b, in, a, flat_res, 0, items.resist_mult, &k.resistance_factor);
-    if (armor > 0)
-        for (int i = 0; i < kDamageKinds; ++i) k.resistance[i] *= 1.0f + e.armor[i] / 100.0f;
+    k.resistance = resistances(b, in, a, flat_res, e.armor, items.resist_mult, &k.resistance_factor);
     set_ratings(k, items, e);
     Speeds speeds = start_speeds(k.creature_type);
     if (foe.raised) {
         speeds.attack = foe.attack_speed;
         speeds.pace = foe.pace;
     }
-    speeds.attack += items.speed + int(e.speed);
+    speeds.attack += items.speed;
     speeds.pace += items.pace;
+    add_skill_speeds(speeds, e);
     slow_by_gear(speeds, gear.burden, k.level, skills, gear.weapon_skill);
     set_speeds(k, speeds);
     HealthInput h;  // from the raised base value (0x57D207 calls 0x5658F0, which reads +0x50)
@@ -598,8 +602,7 @@ CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_rec
     for (int i = 0; i < kDamageKinds; ++i)
         k.spell_factor[i] =
             1.0f + items.mult[i] + items.spell_mult[i] + sets.damage[i] + sets.spell + parts[kMagic] + lore;
-    k.resistance = resistances(b, st, a, items.resist, 0, resist_factor, &k.resistance_factor);
-    for (int i = 0; i < kDamageKinds; ++i) k.resistance[i] *= 1.0f + e.armor[i] / 100.0f;
+    k.resistance = resistances(b, st, a, items.resist, e.armor, resist_factor, &k.resistance_factor);
     set_ratings(k, items, e);
     Speeds speeds = start_speeds(k.creature_type);
     speeds.attack += items.speed + sets.attack_speed;
@@ -607,7 +610,7 @@ CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_rec
     if (sets.pace_factor > 0) speeds.pace = static_cast<int>(float(speeds.pace) * sets.pace_factor);
     for (int* speed : {&speeds.attack, &speeds.cast, &speeds.pace})  // effect 28 (0x57C37D), before the skills
         *speed = static_cast<int>(float(*speed) * in.speed_factor);
-    speeds.attack += int(e.speed);
+    add_skill_speeds(speeds, e);
     slow_by_gear(speeds, in.burden, k.level, skills, in.weapon_skill);
     if (in.night_form)  // 0x57CA2E
         for (int* speed : {&speeds.attack, &speeds.cast, &speeds.pace}) *speed -= 15;

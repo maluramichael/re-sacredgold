@@ -105,11 +105,9 @@ struct StatInput {
 
 std::array<int, kAttributes> attributes_of(const StatInput& in);
 
-// Widerstand je Art vor Fertigkeit 11: physisch (a3 + a1) / 22, Feuer a2 / 17, Magie a4 / 17, Gift (a5 + a1) / 25,
-// plus flat (Items, Kreaturboni), mal 1 + (F b1 / 10 + e1 + g1) / BalChar{P,F,M,G}R (+ armor_skill / 100, vermutet)
-// + factor_add (Itemboni 805..808 mit Bit 15, Sets; +0xD6).
+// Armour adds percentage points to each resistance factor (+0xD6..+0xE2, 0x568181).
 PerKind resistances(const Balance& b, const StatInput& in, const std::array<int, kAttributes>& a,
-                    const PerKind& flat = {}, float armor_skill = 0, const PerKind& factor_add = {},
+                    const PerKind& flat = {}, const PerKind& armor_skill = {}, const PerKind& factor_add = {},
                     PerKind* factors = nullptr);
 // Attributanteile des Schadensfaktors +0xA6 (ohne Fertigkeiten): physisch (F b0 / 10 + e0 + g0) / BalCharPD,
 // beim Fernkampf mit b2/e2/g2; Feuer (F (b0 + b2) / 10 + 2 (e0 + e2) + g0 + g2) / FD; Magie (F b4/10 + e4 + g4) / MD;
