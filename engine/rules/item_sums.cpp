@@ -139,14 +139,16 @@ void raise_skill(std::vector<SkillSlot>& skills, int id, int levels) {
         if (skill.id == id) skill.level = std::min(255, skill.level + levels);
 }
 
+bool defer_bonus(ItemSums& n, const ItemEffect& e) {
+    const int foe = e.condition & 0xFF;
+    if (foe == 0 || foe == 13) return false;
+    // 0x5690BC: the strike has a shorter switch than the equipment screen.
+    if (e.id >= 801 && e.id <= 810) n.foe_bonuses.push_back(e);
+    return true;
+}
+
 void add_effect(ItemSums& n, std::vector<SkillSlot>& skills, const ItemEffect& e) {
     const uint32_t effect = e.id;
-    const int foe = e.condition & 0xFF;
-    if (foe != 0 && foe != 13) {
-        // 0x5690BC: the strike has a shorter switch than the equipment screen.
-        if (effect >= 801 && effect <= 810) n.foe_bonuses.push_back(e);
-        return;
-    }
     if (add_to_all(n, skills, effect, e.value) || add_to_sum(n, effect, e.value)) return;
     if (effect < 200 || (effect >= 1000 && effect <= 1200))
         n.arts[int(effect)] += int(e.value);  // 0x57AC6E
@@ -260,10 +262,10 @@ ItemSums sum_items(const std::vector<const ItemValues*>& items, int hero_class, 
                 scale ? scaled_bonus(v->bonus_value[s], attribute_by_byte(a0, scale)) : float(v->bonus_value[s]);
             // 0x570ED0 without an opponent reads all slots. 868 alone never sets the marker at 0x57A5AC.
             add_worn_effect(n.effects, effect, value);
-            if (!fits_wearer(v->bonus_condition[s], hero_class)) continue;
-            const int foe = v->bonus_condition[s] & 0xFF;
-            if (foe == 0 || foe == 13) marked = marked || marks_effects(effect);
-            add_effect(n, skills, {effect, v->bonus_condition[s], value});
+            const ItemEffect bonus{effect, v->bonus_condition[s], value};
+            if (!fits_wearer(bonus.condition, hero_class) || defer_bonus(n, bonus)) continue;
+            marked = marked || marks_effects(effect);
+            add_effect(n, skills, bonus);
         }
     }
     if (!marked) n.effects = {};

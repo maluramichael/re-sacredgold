@@ -256,10 +256,14 @@ SACRED_TEST_DATA(rules_foe_bonus) {
     weapon.bonus_condition[0] = 5;
     weapon.bonus_effect[0] = 801;
     weapon.bonus_value[0] = 10;
+    weapon.bonus_effect[2] = 841;
+    weapon.bonus_condition[2] = 5;
+    weapon.bonus_value[2] = 50;
     HeroInput input;
     input.equipped = {&weapon};
     const auto equipped = [&] { return compute_hero_block(b, creature(g, 1), input); };
     const CombatBlock hero = equipped();
+    check(hero.effects.leech == 0, "A foe condition cannot activate life leech for all opponents");
     StrikeContext ctx;
     ctx.no_roll = true;
     Random r;
